@@ -942,8 +942,3 @@ container:page / inline-size;background:var(--bg);color:var(--ink);font-family:v
   .nx .proof-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}
   .nx .proof-row li:nth-child(3){padding-left:0;border-left:0}
 }
-
-/* TEMP-DEBUG-OVERFLOW */
-.nx{width:390px !important;margin:0 !important;outline:3px solid red !important}
-.nx *{outline:1px solid rgba(0,120,255,.35) !important}
-
