@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
 import { SignInButton, UserButton } from "@clerk/nextjs";
-import { Key, Mic, Code2, Network, GraduationCap, Briefcase, Building2, RefreshCw, MessageSquare, Sparkles } from "lucide-react";
+import { Key, Mic, Code2, Network, GraduationCap, Briefcase, Building2, RefreshCw, MessageSquare, Sparkles, Play, Volume2, X } from "lucide-react";
 import "@/app/landing.css";
 
 function useLandingMotion() {
@@ -76,6 +77,129 @@ function useLandingMotion() {
   return rootRef;
 }
 
+// Counts from 0 to `end` once on mount; respects reduced-motion.
+function useCountUp(end, { duration = 1100, delay = 0 } = {}) {
+  const [val, setVal] = useState(0);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setVal(end);
+      return;
+    }
+    let raf = 0;
+    let t0 = 0;
+    const tick = (now) => {
+      if (!t0) t0 = now;
+      const p = Math.min((now - t0) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setVal(Math.round(end * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    const id = window.setTimeout(() => { raf = requestAnimationFrame(tick); }, delay);
+    return () => { window.clearTimeout(id); cancelAnimationFrame(raf); };
+  }, [end, duration, delay]);
+  return val;
+}
+
+function CountUp({ end, duration, delay }) {
+  return <>{useCountUp(end, { duration, delay })}</>;
+}
+
+// Splits a string into words that sharpen from a blur one after another (CSS-driven).
+// Spaces are emitted as sibling text nodes so inline-block words don't run together.
+function BlurWords({ text, start = 0 }) {
+  const words = text.split(" ");
+  return words.flatMap((w, i) => [
+    <span key={`${w}-${i}`} className="w" style={{ "--i": i + start }}>{w}</span>,
+    " ",
+  ]);
+}
+
+// Scripted, no-login sample interview. Pure frontend — no API key, no server call.
+function DemoModal({ onClose, onStart }) {
+  const [step, setStep] = useState(0); // 0 question · 1 answering · 2 scored
+  const [run, setRun] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setStep(2);
+      return;
+    }
+    setStep(0);
+    const t1 = window.setTimeout(() => setStep(1), 1500);
+    const t2 = window.setTimeout(() => setStep(2), 3900);
+    return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
+  }, [run]);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="demo-overlay" role="dialog" aria-modal="true" aria-label="Sample mock interview" onClick={onClose}>
+      <div className="demo-card" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="demo-x" onClick={onClose} aria-label="Close sample"><X size={16} /></button>
+        <span className="demo-tag">Sample · scripted, not a live call</span>
+
+        <div className="card">
+          <div className="c-head">
+            <span className="live"><i></i>Voice · Live</span>
+            <span className="mono c-sub">Q1 / 5</span>
+          </div>
+          <p className="c-title" style={{ marginTop: 8 }}>Technical · Frontend</p>
+          <p className="q">“How would you keep a product page fast when the catalog has a million SKUs?”</p>
+          <span className="demo-listen"><Volume2 size={13} /> The interviewer asks this out loud</span>
+        </div>
+
+        {step >= 1 && (
+          <div className="card demo-reveal">
+            <div className="c-head">
+              <span className="c-title">Your answer</span>
+              {step === 1 && <span className="mono c-sub">00:14</span>}
+            </div>
+            {step === 1 ? (
+              <div className="wave" style={{ marginTop: 10 }}>
+                <span style={{ height: "40%" }}></span>
+                <span style={{ height: "75%", animationDelay: ".1s" }}></span>
+                <span style={{ height: "55%", animationDelay: ".2s" }}></span>
+                <span style={{ height: "95%", animationDelay: ".3s" }}></span>
+                <span style={{ height: "60%", animationDelay: ".4s" }}></span>
+                <span style={{ height: "80%", animationDelay: ".5s" }}></span>
+              </div>
+            ) : (
+              <p className="q" style={{ margin: "8px 0 0" }}>“Virtualise the list so only visible rows render, paginate on the server, cache the hot queries, and lazy-load images below the fold.”</p>
+            )}
+          </div>
+        )}
+
+        {step >= 2 && (
+          <div className="card demo-reveal">
+            <p className="c-title">Scored</p>
+            <div className="bars">
+              <div className="bar-row"><span>Problem solving</span><div className="track"><span style={{ width: "81%" }}></span></div><b>81</b></div>
+              <div className="bar-row"><span>Communication</span><div className="track"><span style={{ width: "76%", animationDelay: ".15s" }}></span></div><b>76</b></div>
+              <div className="bar-row warn"><span>System design</span><div className="track"><span style={{ width: "54%", animationDelay: ".3s" }}></span></div><b>54</b></div>
+            </div>
+            <p className="demo-note">Strong on virtualisation and caching. Next time, mention a CDN and prefetching the next page — that’s the gap your next drill targets.</p>
+          </div>
+        )}
+
+        <div className="demo-cta">
+          <button type="button" className="btn btn-p" onClick={onStart}>
+            Start your own — free
+            <Arrow />
+          </button>
+          {step >= 2 && (
+            <button type="button" className="btn btn-g" onClick={() => setRun((r) => r + 1)}>Replay</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const NAV_LINKS = [
   ["#how", "How it works"],
   ["#practice", "Practice"],
@@ -109,19 +233,27 @@ const WHYS = [
   ["A mentor that remembers", "Ask what to revise before Thursday’s HR mock. Answers draw on your own transcripts, not a blank chat window."],
 ];
 
+const SIM_SKILLS = [
+  ["Communication", 68, "+6%"],
+  ["Domain knowledge depth", 76, "+5%"],
+  ["Clarity", 82, "+8%"],
+  ["Structure", 73, "+9%"],
+];
+
 const COMPARE = [
-  ["Structured rounds (technical, HR, design, coding)", "Yes", "Only if you prompt it", "Usually one format"],
-  ["Score plus what to fix", "Yes, after each answer", "Chat critique, no rubric", "Peer opinion"],
-  ["Company-style tone", "Built in", "Prompt-dependent", "Depends on the partner"],
-  ["Live coding editor", "Yes", "No", "Sometimes"],
-  ["Remembers your past sessions", "Yes", "Only in that chat", "No"],
-  ["Free to start", "Yes — your own Gemini key", "Yes", "Often limited"],
+  ["Spoken interview, out loud", ["yes", "Voice in & out"], ["mid", "Text only"], ["yes", "With a person"]],
+  ["Structured rounds", ["yes", "Yes"], ["mid", "If prompted"], ["mid", "One format"]],
+  ["Scored feedback + fixes", ["yes", "Every answer"], ["mid", "No rubric"], ["mid", "Peer opinion"]],
+  ["Live coding editor", ["yes", "Yes"], ["no", "No"], ["mid", "Sometimes"]],
+  ["Resume-based questions", ["yes", "Upload a PDF"], ["mid", "Paste it in"], ["mid", "Varies"]],
+  ["Free to start", ["yes", "Your own key"], ["yes", "Yes"], ["mid", "Often limited"]],
 ];
 
 const FAQS = [
   ["What is an AI mock interview?", "An AI mock interview is a practice session with an interviewer that asks follow-ups, keeps time, and scores your answers. NEXUS.AI runs technical, HR, system design, and coding rounds so you can rehearse before a real placement or job interview."],
   ["How is NEXUS.AI different from ChatGPT?", "ChatGPT will answer if you paste a question. NEXUS.AI runs a structured interview: a chosen round, company tone, a timer, scored feedback, and an optional coding editor. You practise the loop you will face, not a chat."],
   ["Which interview rounds can I practise?", "Technical (DSA and debugging), HR and culture (behavioural / STAR), system design, and a coding round with hidden tests. You pick the round on this page and the Agentic Engine opens with that type selected."],
+  ["Does it use my resume?", "Yes. Upload your resume as a PDF on the setup screen and the interviewer tailors questions to your actual projects and experience — and can probe the claims on it, the way a real panel does, instead of asking only generic questions."],
   ["Do I need a Gemini API key?", "Yes. NEXUS.AI uses your own Gemini key in the browser. It is not stored on our servers. You can create a free key in Google AI Studio and paste it once per session."],
   ["Is NEXUS.AI free?", "The product is free to use with your own Gemini API key. Optional voice keys (ElevenLabs, Deepgram) are not required — the browser can handle speech if you skip them."],
   ["Can colleges use this for placements?", "Yes. Placement cells can point students at the same practice flow — mock interviews, scores, and a mentor — as a lab before company drives. Faculty-facing cohort tools are on the roadmap; students can start today."],
@@ -263,9 +395,7 @@ function RoundIcon({ type }) {
   return <Code2 size={16} />;
 }
 
-function Mark({ text }) {
-  const t = text.toLowerCase();
-  const kind = t.startsWith("yes") || t === "built in" ? "yes" : t === "no" ? "no" : "mid";
+function Mark({ kind, text }) {
   return (
     <span className={`mk mk-${kind}`}>
       <i />
@@ -276,7 +406,15 @@ function Mark({ text }) {
 
 export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onChangeKey }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [dashTab, setDashTab] = useState("simulation");
   const rootRef = useLandingMotion();
+
+  // Scroll-linked parallax for the hero card (ScrollTide-style). Respects reduced-motion.
+  const prefersReduced = useReducedMotion();
+  const { scrollY } = useScroll();
+  const dashY = useTransform(scrollY, [0, 600], [0, -56]);
+  const dashStyle = prefersReduced ? undefined : { y: dashY };
 
   const start = (type) => onStart?.(typeof type === "string" ? type : undefined);
 
@@ -343,15 +481,28 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
       <section className="hero hero-compact" id="top">
         <div className="wrap hero-grid">
           <div className="hero-copy">
-            <h1 className="disp in d1">AI mock interviews for <span className="grad">placements.</span></h1>
-            <p className="lead in d2">Practice technical, HR, system design, and coding rounds with an AI interviewer. Get scored on every answer — then know what to fix before the real one.</p>
+            <p className="hero-badge in d1"><Mic size={13} /> Voice AI mock interviews · Free to start</p>
+            <h1 className="disp bw">
+              <BlurWords text="AI mock interviews for" />
+              <span className="w grad" style={{ "--i": 4 }}>placements.</span>
+            </h1>
+            <p className="lead in d2">Practice technical, HR, system design, and coding rounds out loud with an AI interviewer. Get scored on every answer — then know what to fix before the real one.</p>
             <div className="ctas in d3">
               <button type="button" className="btn btn-p" onClick={() => start()}>
-                Start Your Journey
+                Start free — no card needed
                 <Arrow />
               </button>
               <a className="btn btn-g" href="#how">How it works</a>
             </div>
+            <button type="button" className="demo-link in d3" onClick={() => setDemoOpen(true)}>
+              <span className="tri" aria-hidden="true"><Play size={11} fill="currentColor" /></span>
+              Watch a 30-second sample — no login
+            </button>
+            <ul className="hero-trust in d3" aria-label="Why it's free">
+              <li><Sparkles size={13} /> Free forever</li>
+              <li><Key size={13} /> Your own Gemini key</li>
+              <li><span className="chk" aria-hidden="true">✓</span> No card, no credits</li>
+            </ul>
             <ol className="hero-loop in d4" aria-label="How NEXUS.AI works">
               {STEPS.map(([n, label], i) => (
                 <li key={n}>
@@ -363,33 +514,70 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
             </ol>
           </div>
 
-          <div className="hero-preview in d2" aria-hidden="true">
-            <div className="card">
-              <div className="c-head">
-                <span className="live"><i></i>Live</span>
-                <span className="mono c-sub">Q3 / 5</span>
+          <div className="hero-preview in d2">
+            <motion.div className="hero-dash" style={dashStyle}>
+              <div className="dash-glow" aria-hidden="true" />
+              <div className="dash-toggle" role="tablist" aria-label="Preview the interview or the outcomes">
+                <button type="button" role="tab" aria-selected={dashTab === "simulation"} className={dashTab === "simulation" ? "on" : ""} onClick={() => setDashTab("simulation")}>Simulation</button>
+                <button type="button" role="tab" aria-selected={dashTab === "outcomes"} className={dashTab === "outcomes" ? "on" : ""} onClick={() => setDashTab("outcomes")}>Outcomes</button>
               </div>
-              <p className="c-title" style={{ marginTop: 8 }}>Technical · Senior Frontend</p>
-              <p className="q">“How would you keep a product page fast when the catalog has a million SKUs?”</p>
-              <div className="wave">
-                <span style={{ height: "40%" }}></span>
-                <span style={{ height: "75%", animationDelay: ".1s" }}></span>
-                <span style={{ height: "55%", animationDelay: ".2s" }}></span>
-                <span style={{ height: "95%", animationDelay: ".3s" }}></span>
-                <span style={{ height: "60%", animationDelay: ".4s" }}></span>
-                <span style={{ height: "80%", animationDelay: ".5s" }}></span>
-                <span className="mono c-sub" style={{ width: "auto", background: "none", animation: "none", marginLeft: "auto", opacity: 1 }}>01:12</span>
-              </div>
-            </div>
-            <div className="card">
-              <p className="c-title">After this session</p>
-              <div className="bars">
-                <div className="bar-row"><span>Problem solving</span><div className="track"><span style={{ width: "81%" }}></span></div><b>81</b></div>
-                <div className="bar-row"><span>Communication</span><div className="track"><span style={{ width: "76%", animationDelay: "1.1s" }}></span></div><b>76</b></div>
-                <div className="bar-row warn"><span>System design</span><div className="track"><span style={{ width: "54%", animationDelay: "1.2s" }}></span></div><b>54</b></div>
-              </div>
-            </div>
+
+              {dashTab === "simulation" ? (
+                <div className="dash-pane">
+                  <p className="dash-k">Live voice interview</p>
+                  <h3 className="dash-h">Backend technical round</h3>
+                  <p className="dash-sub">Scenario: explain your API design choices and defend your trade-offs.</p>
+                  <div className="sim-skills">
+                    {SIM_SKILLS.map(([skill, width, delta]) => (
+                      <div className="sim-row" key={skill}>
+                        <div className="sim-row-top">
+                          <span>{skill}</span>
+                          <em>{delta}</em>
+                        </div>
+                        <div className="sim-track"><span style={{ width: `${width}%` }} /></div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="dash-note">Next session: focus on domain depth and structure.</div>
+                </div>
+              ) : (
+                <div className="dash-pane">
+                  <p className="dash-k">Progress intelligence</p>
+                  <h3 className="dash-h">Your improvement is visible</h3>
+                  <p className="dash-sub">Every answer scored — track your readiness, the gap to close, and the next drill.</p>
+                  <div className="dash-stats">
+                    <div className="dstat">
+                      <span>Readiness</span>
+                      <b><CountUp end={81} duration={1200} delay={150} /></b>
+                      <em className="up">+12</em>
+                    </div>
+                    <div className="dstat">
+                      <span>Questions</span>
+                      <b><CountUp end={5} duration={900} delay={150} /></b>
+                      <em>this round</em>
+                    </div>
+                    <div className="dstat">
+                      <span>Weak area</span>
+                      <b><CountUp end={1} duration={700} delay={150} /></b>
+                      <em className="warn">flagged</em>
+                    </div>
+                  </div>
+                  <div className="dash-note">Full report and session history after every interview — free.</div>
+                </div>
+              )}
+            </motion.div>
           </div>
+        </div>
+      </section>
+
+      <section className="proof-strip" aria-label="What you get">
+        <div className="wrap">
+          <ul className="proof-row">
+            <li><b>4</b><span>real rounds — technical, HR, system design, coding</span></li>
+            <li><b>Every answer</b><span>scored, with what to keep and what to fix</span></li>
+            <li><b>Remembers you</b><span>each session feeds the next drill</span></li>
+            <li><b>₹0</b><span>free with your own Gemini key — no paywall</span></li>
+          </ul>
         </div>
       </section>
 
@@ -503,9 +691,9 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
                 {COMPARE.map(([feat, a, b, c]) => (
                   <tr key={feat}>
                     <th scope="row">{feat}</th>
-                    <td><Mark text={a} /></td>
-                    <td><Mark text={b} /></td>
-                    <td><Mark text={c} /></td>
+                    <td><Mark kind={a[0]} text={a[1]} /></td>
+                    <td><Mark kind={b[0]} text={b[1]} /></td>
+                    <td><Mark kind={c[0]} text={c[1]} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -533,12 +721,14 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
 
       <section className="cta cta-slim" id="start">
         <div className="wrap">
-          <div className="cta-box rv">
-            <h2 className="disp">Ready when you are.</h2>
-            <p className="lead" style={{ margin: "12px auto 0" }}>Start a mock interview — about 15 minutes — and get scored feedback at the end.</p>
+          <div className="cta-box cta-dark rv">
+            <div className="dash-glow" aria-hidden="true" />
+            <p className="cta-k">Ready when you are</p>
+            <h2 className="disp">Sit your first mock interview tonight.</h2>
+            <p className="lead" style={{ margin: "14px auto 0" }}>About 15 minutes, out loud, with scored feedback at the end. Free with your own Gemini key — no card, no credits.</p>
             <div className="ctas" style={{ justifyContent: "center" }}>
               <button type="button" className="btn btn-p" onClick={() => start()}>
-                Start Your Journey
+                Start free — no card needed
                 <Arrow />
               </button>
             </div>
@@ -577,6 +767,13 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
           </div>
         </div>
       </footer>
+
+      {demoOpen && (
+        <DemoModal
+          onClose={() => setDemoOpen(false)}
+          onStart={() => { setDemoOpen(false); start(); }}
+        />
+      )}
     </div>
   );
 }
