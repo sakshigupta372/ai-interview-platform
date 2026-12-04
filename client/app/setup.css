@@ -1,6 +1,6 @@
 html:has(.nx-setup), body:has(.nx-setup) {
-  background: #FBFAF7;
-  color: #0E1A3A;
+  background: #E7E3DB;
+  color: #171612;
 }
 
 .nx-setup {
@@ -16,9 +16,9 @@ html:has(.nx-setup), body:has(.nx-setup) {
   --indigo-d: #3A2ED6;
   min-height: 100vh;
   background:
-    radial-gradient(900px 480px at 82% -8%, rgba(74, 61, 240, 0.12), transparent 58%),
-    radial-gradient(640px 380px at 8% 108%, rgba(248, 235, 217, 0.85), transparent 55%),
-    var(--bg);
+    radial-gradient(110% 70% at 50% -10%, #F7F4EE 0%, transparent 46%),
+    radial-gradient(70% 50% at 100% 110%, rgba(255, 91, 55, 0.08), transparent 42%),
+    #E7E3DB;
   color: var(--ink);
   font-family: var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
   position: relative;

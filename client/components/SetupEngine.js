@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Brain, Rocket, Loader2, ShieldAlert, KeyRound } from "lucide-react";
+import { Brain, Rocket, Loader2, ShieldAlert } from "lucide-react";
 import { SignInButton, UserButton } from "@clerk/nextjs";
 import { ALL_COMPANIES } from "@/lib/companies";
-import { saveGeminiKey } from "@/lib/brand";
 import { TONES } from "@/lib/persona";
 import { unlockSpeech, primeInterviewerVoice, warmupAcks } from "@/lib/tts";
 import "@/app/setup.css";
@@ -75,8 +74,6 @@ export default function SetupEngine({
   onStart,
   isLoaded,
   userId,
-  userApiKey,
-  setUserApiKey,
   freeQuota,
   role, setRole,
   company, setCompany,
@@ -85,37 +82,18 @@ export default function SetupEngine({
   interviewType, setInterviewType,
   isTyping,
   drillMode, setDrillMode,
-  apiKeyInput, setApiKeyInput,
-  apiKeyError, setApiKeyError,
-  onNeedKey,
-  onKeySaved,
   startError,
   language, setLanguage,
   resumeFile, resumeContext, isParsingResume, onResumeUpload, onResumeClear,
+  jobDescription, setJobDescription, goals, onSaveGoal, onUseGoal, onDeleteGoal,
 }) {
-  const freeLeft = freeQuota?.platformKeyAvailable ? freeQuota.remaining : 0;
-  const freeUsedUp = Boolean(freeQuota?.platformKeyAvailable && freeQuota.remaining <= 0);
-  const canStartFree = !userApiKey && freeLeft > 0;
-  const canStart = Boolean(userApiKey) || canStartFree;
-
-  const submitKey = () => {
-    if (apiKeyInput.trim().length < 10) {
-      setApiKeyError("That doesn't look like a valid API key.");
-      return;
-    }
-    saveGeminiKey(apiKeyInput);
-    setUserApiKey(apiKeyInput.trim());
-    setApiKeyError("");
-    onKeySaved?.();
-  };
+  const freeLeft = freeQuota?.platformKeyAvailable ? freeQuota.remaining : null;
+  const freeUsedUp = freeLeft === 0;
 
   const handleStart = () => {
     if (isTyping) return;
     if (!userId) return;
-    if (!canStart) {
-      onNeedKey?.();
-      return;
-    }
+    if (freeUsedUp) return;
     if (!role.trim()) return;
     unlockSpeech();
     primeInterviewerVoice(language);
@@ -125,6 +103,7 @@ export default function SetupEngine({
 
   return (
     <div className="nx-setup">
+      <div className="nx-grain" aria-hidden="true" />
       <ShapeGrid />
       <header className="nx-setup-nav">
         <button type="button" className="nx-setup-logo" onClick={onBack} aria-label="Back to home">
@@ -137,7 +116,7 @@ export default function SetupEngine({
         </button>
         <div>
           {isLoaded && !userId && (
-            <SignInButton mode="modal">
+            <SignInButton mode="redirect">
               <button type="button" className="nx-setup-signin">Log in</button>
             </SignInButton>
           )}
@@ -153,45 +132,6 @@ export default function SetupEngine({
           <i aria-hidden="true" />
           <div><span>3</span>Debrief</div>
         </div>
-        {stage === "api-key" ? (
-          <div className="nx-engine">
-            <div className="nx-engine-icon"><KeyRound size={22} /></div>
-            <h1>Connect Your AI</h1>
-            <p className="sub">
-              {freeUsedUp
-                ? `You've used your ${freeQuota.limit} free interviews. Paste a free Gemini API key to keep practising - unlimited.`
-                : "Paste a free Gemini API key for unlimited interviews."}
-            </p>
-            <input
-              className="nx-input"
-              type="password"
-              value={apiKeyInput}
-              onChange={(e) => { setApiKeyInput(e.target.value); setApiKeyError(""); }}
-              onKeyDown={(e) => e.key === "Enter" && submitKey()}
-              placeholder="AIzaSy..."
-              autoFocus
-              style={{ textAlign: "center", fontFamily: "ui-monospace, monospace", letterSpacing: "0.04em" }}
-            />
-            {apiKeyError && <p className="nx-engine-error">{apiKeyError}</p>}
-            <button type="button" className="nx-start" disabled={apiKeyInput.trim().length < 10} onClick={submitKey}>
-              Activate Engine
-            </button>
-            <p className="nx-engine-note">
-              Need one?{" "}
-              <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">
-                Get a free key
-              </a>
-              {" "}— never stored on our servers.
-            </p>
-            {canStartFree && (
-              <p className="nx-engine-note">
-                <button type="button" className="nx-engine-link" onClick={onKeySaved}>
-                  Skip - use a free interview ({freeLeft} left)
-                </button>
-              </p>
-            )}
-          </div>
-        ) : (
           <div className="nx-engine">
             <div className="nx-engine-icon"><Brain size={22} strokeWidth={1.7} /></div>
             <h1>Agentic Engine</h1>
@@ -268,7 +208,7 @@ export default function SetupEngine({
                 <span>
                   {isParsingResume ? "Reading your resume..."
                     : resumeContext ? `Resume loaded${resumeContext.recent_role ? ` - ${resumeContext.recent_role}` : ""}`
-                    : resumeFile ? `${resumeFile.name} - will be read once you have an API key or free interview`
+                    : resumeFile ? resumeFile.name
                     : "Upload resume PDF - questions tailored to you"}
                 </span>
               </label>
@@ -288,12 +228,42 @@ export default function SetupEngine({
               placeholder="Enter job target e.g. Senior Frontend Dev"
             />
 
+            <textarea
+              className="nx-input"
+              value={jobDescription}
+              onChange={(e) => setJobDescription(e.target.value)}
+              placeholder="Paste the job description. Questions follow this posting."
+              rows={4}
+              style={{ resize: "vertical", minHeight: 88, textAlign: "left", lineHeight: 1.45 }}
+            />
+
+            {userId && (
+              <div style={{ width: "100%", textAlign: "left", marginBottom: 10 }}>
+                <button type="button" onClick={onSaveGoal} style={{ border: "1px solid #E3E5F1", background: "#fff", borderRadius: 10, padding: "7px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#0E1A3A" }}>
+                  Save this application
+                </button>
+                {goals?.length > 0 && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
+                    {goals.map((g) => (
+                      <div key={g._id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        <button type="button" onClick={() => onUseGoal(g)} style={{ flex: 1, textAlign: "left", border: "1px solid #E6E1D6", background: "#F7F4EE", borderRadius: 10, padding: "8px 10px", cursor: "pointer", color: "#171612" }}>
+                          <b style={{ fontSize: 12 }}>{g.role}</b>
+                          <span style={{ display: "block", fontSize: 11, color: "#596079" }}>{g.company === "Agnostic" ? "Any company" : g.company}{g.jobDescription ? " · posting saved" : ""}</span>
+                        </button>
+                        <button type="button" aria-label="Delete application" onClick={() => onDeleteGoal(g._id)} style={{ border: "none", background: "transparent", color: "#9AA0B8", cursor: "pointer" }}>✕</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {startError && <p className="nx-engine-error" role="alert">{startError}</p>}
 
             {!isLoaded ? (
               <button type="button" className="nx-start" disabled>Start Simulation</button>
             ) : !userId ? (
-              <SignInButton mode="modal">
+              <SignInButton mode="redirect">
                 <button type="button" className="nx-start"><ShieldAlert size={14} /> Sign in to start</button>
               </SignInButton>
             ) : (
@@ -301,23 +271,21 @@ export default function SetupEngine({
                 type="button"
                 className="nx-start"
                 onClick={handleStart}
-                disabled={isTyping || (canStart && !role.trim())}
+                disabled={isTyping || freeUsedUp || !role.trim()}
               >
                 {isTyping ? <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> :
-                  !canStart ? <><KeyRound size={14} /> Add API key</> :
+                  freeUsedUp ? <>Free interviews used</> :
                   drillMode ? <>Start drill <Rocket size={14} /></> :
                   <>Start Simulation <Rocket size={14} /></>}
               </button>
             )}
 
-            {isLoaded && userId && canStartFree && (
+            {isLoaded && userId && freeLeft > 0 && (
               <p className="nx-engine-note">
-                Free interview - {freeLeft} of {freeQuota.limit} left, no API key needed.{" "}
-                <button type="button" className="nx-engine-link" onClick={onNeedKey}>Use my own key</button>
+                {freeLeft} of {freeQuota.limit} free interviews left.
               </p>
             )}
           </div>
-        )}
       </main>
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>

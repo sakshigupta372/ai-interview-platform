@@ -24,7 +24,7 @@ let player = null;
 let speakGen = 0;
 let chainGen = 0;
 let playChain = Promise.resolve();
-let voiceRate = 1.5;
+let voiceRate = 1;
 const audioCache = new Map();
 
 const ACKS = {
@@ -42,9 +42,16 @@ export function getVoiceSpeed() {
   return voiceRate;
 }
 
-export function setVoiceSpeed(rate) {
+const SPEEDS = [1, 1.15, 1.3];
+
+function normalizeSpeed(rate) {
   const n = Number(rate);
-  voiceRate = n === 2 || n === 1.5 || n === 1 ? n : 1.5;
+  return SPEEDS.find((s) => Math.abs(s - n) < 0.02) || 1;
+}
+
+export function setVoiceSpeed(rate) {
+  const n = normalizeSpeed(rate);
+  voiceRate = n;
   if (typeof window !== "undefined") sessionStorage.setItem(SPEED_KEY, String(voiceRate));
   if (player) player.playbackRate = voiceRate;
   if (bufferSource) {
@@ -54,8 +61,7 @@ export function setVoiceSpeed(rate) {
 
 export function loadVoiceSpeed() {
   if (typeof window === "undefined") return voiceRate;
-  const saved = Number(sessionStorage.getItem(SPEED_KEY));
-  if (saved === 1 || saved === 1.5 || saved === 2) voiceRate = saved;
+  voiceRate = normalizeSpeed(sessionStorage.getItem(SPEED_KEY));
   return voiceRate;
 }
 
@@ -132,7 +138,7 @@ export function unlockSpeech() {
     try {
       el.src = SILENT_WAV;
       const p = el.play();
-      if (p?.catch) p.catch(() => {});
+      if (p?.then) p.then(() => { try { el.pause(); } catch {} }).catch(() => {});
     } catch {}
   }
   try { window.speechSynthesis?.resume(); } catch {}
@@ -140,19 +146,7 @@ export function unlockSpeech() {
 }
 
 export function primeInterviewerVoice() {
-  const ctx = unlockSpeech() || ensureAudioContext();
-  if (!ctx) return;
-  try {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = 523.25;
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.16);
-  } catch {}
+  unlockSpeech();
 }
 
 export const holdSpeech = primeInterviewerVoice;
@@ -303,18 +297,45 @@ async function playViaContext(arrayBuffer) {
   });
 }
 
+function pickBrowserVoice(language) {
+  const s = window.speechSynthesis;
+  const voices = s.getVoices();
+  if (!voices.length) return null;
+  const langs = language === "Hindi" ? ["hi-IN", "hi"] : ["en-IN", "en-GB", "en-US"];
+  let best = null;
+  let bestScore = -1;
+  for (const v of voices) {
+    let score = 0;
+    if (langs.some((code) => v.lang.toLowerCase().startsWith(code.toLowerCase()))) score += 5;
+    if (/natural|neural|google|premium/i.test(v.name)) score += 3;
+    if (/neerja|prabhat|swara|heera|ravi/i.test(v.name)) score += 4;
+    if (score > bestScore) { best = v; bestScore = score; }
+  }
+  return bestScore > 0 ? best : null;
+}
+
 function tryBrowserSpeak(text, language) {
   const s = typeof window !== "undefined" ? window.speechSynthesis : null;
   if (!s) return;
-  try {
-    s.cancel();
-    s.resume();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = language === "Hindi" ? "hi-IN" : "en-US";
-    u.rate = 1.05;
-    u.volume = 1;
-    s.speak(u);
-  } catch {}
+  const utter = () => {
+    try {
+      s.cancel();
+      s.resume();
+      const u = new SpeechSynthesisUtterance(text);
+      const voice = pickBrowserVoice(language);
+      if (voice) { u.voice = voice; u.lang = voice.lang; }
+      else u.lang = language === "Hindi" ? "hi-IN" : "en-IN";
+      u.rate = 0.96;
+      u.pitch = 1;
+      u.volume = 1;
+      s.speak(u);
+    } catch {}
+  };
+  if (s.getVoices().length) utter();
+  else {
+    s.addEventListener("voiceschanged", utter, { once: true });
+    utter();
+  }
 }
 
 export async function speak(text, _persona, _elevenLabsKey, { onStart, onEnd } = {}, language = "English") {

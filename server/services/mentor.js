@@ -1,6 +1,14 @@
 const sessionService = require("./session");
 const RoadmapModel = require("../models/roadmap.model");
 
+function shortRole(raw) {
+  const text = String(raw || "").replace(/\s+/g, " ").trim();
+  const match = text.match(/for an? (.+?) position/i);
+  if (match?.[1]) return match[1].trim().slice(0, 80);
+  if (!text || text.length > 80) return "";
+  return text;
+}
+
 function countItems(items = []) {
   const counts = {};
   for (const item of items) {
@@ -17,18 +25,21 @@ function aggregateUserData(sessions) {
   const allWeaknesses = [];
   const allStrengths = [];
   const allScores = [];
+  const scoreTrail = [];
   const lowScoreMoments = [];
 
-  for (const session of sessions) {
+  const ordered = [...sessions].reverse();
+  for (const session of ordered) {
     allWeaknesses.push(...(session.globalWeaknesses || []));
     allStrengths.push(...(session.globalStrengths || []));
     for (const entry of session.history || []) {
       const score = entry?.evaluation?.score;
       if (typeof score === "number") {
         allScores.push(score);
+        scoreTrail.push(score);
         if (score < 6) {
           lowScoreMoments.push({
-            role: session.role,
+            role: shortRole(session.role),
             question: entry.question,
             score,
             suggestions: entry.evaluation?.suggestions || "",
@@ -49,7 +60,8 @@ function aggregateUserData(sessions) {
     topWeaknesses: countItems(allWeaknesses).slice(0, 10),
     topStrengths: countItems(allStrengths).slice(0, 10),
     lowScoreMoments: lowScoreMoments.slice(0, 8),
-    roles: [...new Set(sessions.map((s) => s.role).filter(Boolean))],
+    scoreTrail,
+    roles: [...new Set(sessions.map((s) => shortRole(s.role)).filter(Boolean))],
   };
 }
 
@@ -76,6 +88,7 @@ async function getMentorProfile(clerkId) {
 }
 
 module.exports = {
+  shortRole,
   aggregateUserData,
   getLatestRoadmap,
   saveRoadmap,

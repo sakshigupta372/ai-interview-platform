@@ -73,7 +73,8 @@ export async function POST(request) {
   } catch {}
 
   try {
-    const buf = await googleTTS(text, language === "Hindi" ? "hi" : "en");
+    const tl = language === "Hindi" ? "hi" : "en-IN";
+    const buf = await googleTTS(text, tl);
     return new Response(buf, {
       headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
     });

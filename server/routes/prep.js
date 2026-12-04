@@ -7,7 +7,7 @@ const { requireAuth } = require("../middleware/auth");
 const { extractPdfText } = require("../services/pdfText");
 const { extractResumeContext } = require("../ai/resumeParser");
 const { generatePrepSet } = require("../ai/prep");
-const { getUserKey, mapGeminiError } = require("../ai/llm");
+const { platformKeyAvailable, mapGeminiError } = require("../ai/llm");
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -36,13 +36,12 @@ function handleUpload(req, res, next) {
 router.post("/generate", requireAuth, handleUpload, async (req, res) => {
   const clerkId = req.auth.userId;
   const targetRole = String(req.body.targetRole || "").trim().slice(0, 80);
-  const userApiKey = req.body.userApiKey || null;
+  if (!platformKeyAvailable()) return res.status(503).json({ error: "AI is not configured on the server." });
   const linkedinUrl = String(req.body.linkedinUrl || "").trim();
   const linkedinText = String(req.body.linkedinText || "").trim().slice(0, 6000);
   const language = LANGUAGES.includes(req.body.language) ? req.body.language : "English";
 
   if (!targetRole) return res.status(400).json({ error: "Target role is required." });
-  if (!getUserKey(userApiKey)) return res.status(400).json({ error: "Add your own Gemini API key to generate a prep set." });
   if (linkedinUrl && !LINKEDIN_RE.test(linkedinUrl)) {
     return res.status(400).json({ error: "That doesn't look like a LinkedIn profile URL (https://www.linkedin.com/in/...)." });
   }
@@ -57,10 +56,10 @@ router.post("/generate", requireAuth, handleUpload, async (req, res) => {
         return res.status(422).json({ error: "We couldn't read that PDF. Try exporting it again, or skip the resume." });
       }
       if (!text) return res.status(422).json({ error: "Could not read any text from this PDF. Is it a scanned image?" });
-      resumeContext = await extractResumeContext(text, userApiKey);
+      resumeContext = await extractResumeContext(text, null);
     }
 
-    const questions = await generatePrepSet({ resumeContext, linkedinText, targetRole, language, userApiKey });
+    const questions = await generatePrepSet({ resumeContext, linkedinText, targetRole, language, userApiKey: null });
 
     const prep = await PrepSet.findOneAndUpdate(
       { clerkId },

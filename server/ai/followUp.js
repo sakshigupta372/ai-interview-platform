@@ -90,9 +90,11 @@ HARD RULES:
 ${firstName ? `- Use "${firstName}" only if it fits — never [Candidate Name]` : "- Skip the name — no placeholders"}`;
 }
 
-async function* streamFollowUpChunks(role, previousQuestion, userAnswer, evaluationScore, difficulty, userApiKey = null, isCodingRound = false, resumeContext = null, candidateName = null, language = "English") {
+async function* streamFollowUpChunks(role, previousQuestion, userAnswer, evaluationScore, difficulty, userApiKey = null, isCodingRound = false, resumeContext = null, candidateName = null, language = "English", jobDescription = "") {
   const firstName = getFirstName(resumeContext, candidateName);
-  const prompt = buildFollowUpPrompt(role, previousQuestion, userAnswer, evaluationScore, difficulty, isCodingRound, firstName, language);
+  let prompt = buildFollowUpPrompt(role, previousQuestion, userAnswer, evaluationScore, difficulty, isCodingRound, firstName, language);
+  const posting = String(jobDescription || "").trim().slice(0, 1200);
+  if (posting) prompt += `\n\nKeep the follow-up relevant to this job posting:\n${posting}`;
   const client = getAI(userApiKey);
   const stream = await generateContentWithFallback(client, prompt, { stream: true });
   for await (const chunk of stream) {

@@ -1,8 +1,10 @@
 import { Inter, Manrope, DM_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import "./motion.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import ToastContainer from "@/components/Toast";
 import OnboardingModal from "@/components/OnboardingModal";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", weight: ["500", "600", "700", "800"] });
@@ -47,10 +49,16 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <ClerkProvider>
+    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/">
       <html lang="en" className={`${inter.variable} ${manrope.variable} ${dmSans.variable} ${jetbrains.variable} h-full antialiased`}>
         <body className="min-h-full flex flex-col">
+          <script
+            dangerouslySetInnerHTML={{
+              __html: "try{if(localStorage.getItem('nexus_theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}",
+            }}
+          />
           {children}
+          <ThemeToggle />
           <ToastContainer />
           <OnboardingModal />
         </body>

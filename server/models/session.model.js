@@ -4,6 +4,7 @@ const SessionSchema = new mongoose.Schema({
   sessionId: { type: String, required: true, unique: true },
   clerkId: { type: String, default: null }, // Link to Clerk Auth
   role: { type: String, required: true },
+  jobDescription: { type: String, default: "" },
   usesPlatformKey: { type: Boolean, default: false }, // Free interview billed to the server's Gemini key
   currentQuestion: { type: String },
   currentDifficulty: { type: String, default: "Medium" }, // Dynamic difficulty tracking
@@ -29,5 +30,7 @@ const SessionSchema = new mongoose.Schema({
   ],
   status: { type: String, default: "active", enum: ["active", "completed"] }
 }, { timestamps: true });
+
+SessionSchema.index({ clerkId: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Session", SessionSchema);

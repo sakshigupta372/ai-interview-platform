@@ -36,7 +36,7 @@ export default function ToastContainer() {
 
   return (
     <div style={{
-      position: "fixed", bottom: 24, right: 24, zIndex: 9999,
+      position: "fixed", bottom: 24, left: 16, right: 16, zIndex: 9999,
       display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end",
       pointerEvents: "none",
     }}>
@@ -52,7 +52,8 @@ export default function ToastContainer() {
               border: `1px solid ${BORDER[t.type]}`,
               borderRadius: 12, padding: "12px 14px",
               display: "flex", alignItems: "flex-start", gap: 10,
-              maxWidth: 320, fontSize: 13, color: "#fff",
+              maxWidth: "min(360px, 100%)", fontSize: 13, color: "#fff",
+              overflowWrap: "anywhere",
               backdropFilter: "blur(24px)",
               boxShadow: "0 8px 32px rgba(0,0,0,0.45)",
               pointerEvents: "all",

@@ -61,17 +61,30 @@ const GEMINI_MODELS = [
   "gemini-3.8-flash",       // newest but flaky (503s under load) — last resort
 ];
 
+function isBillingBlocked(error) {
+  const msg = error?.message || String(error);
+  return error?.status === 403
+    || /free tier is not available|PERMISSION_DENIED|set up billing/i.test(msg);
+}
+
+function isNetworkError(error) {
+  const msg = `${error?.message || ""} ${error?.cause?.message || ""} ${error?.cause?.code || ""}`;
+  return /fetch failed|Connect Timeout|UND_ERR|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/i.test(msg);
+}
+
 function isRetryableGeminiError(error) {
+  if (isBillingBlocked(error)) return false;
   const msg = error?.message || String(error);
   const status = error?.status;
   return status === 503
     || status === 429
     || status === 404
-    || /UNAVAILABLE|high demand|overloaded|try again later|quota|rate limit|NOT_FOUND|not found/i.test(msg);
+    || /high demand|overloaded|try again later|RESOURCE_EXHAUSTED|NOT_FOUND|is not found|not supported/i.test(msg);
 }
 
 async function generateContentWithFallback(client, contents, { stream = false } = {}) {
   let lastError;
+  let networkTries = 0;
   for (const model of GEMINI_MODELS) {
     try {
       if (stream) {
@@ -80,6 +93,13 @@ async function generateContentWithFallback(client, contents, { stream = false } 
       return await client.models.generateContent({ model, contents });
     } catch (error) {
       lastError = error;
+      if (isBillingBlocked(error)) throw error;
+      if (isNetworkError(error)) {
+        networkTries += 1;
+        console.warn(`Gemini ${model} unreachable. ${networkTries < 2 ? "Retrying once…" : "Giving up."}`);
+        if (networkTries >= 2) throw error;
+        continue;
+      }
       if (!isRetryableGeminiError(error)) throw error;
       console.warn(`Gemini ${model} unavailable (${error.status || "error"}). Trying next model…`);
     }
@@ -89,10 +109,19 @@ async function generateContentWithFallback(client, contents, { stream = false } 
 
 function mapGeminiError(error) {
   const msg = error?.message || String(error);
+  if (isBillingBlocked(error)) {
+    return {
+      status: 403,
+      error: "Your Gemini key's Google project has no free tier. Turn on billing at aistudio.google.com/billing, or remove the key to use a free interview.",
+    };
+  }
+  if (isNetworkError(error)) {
+    return { status: 503, error: "Couldn't reach Gemini. Check your connection and try Start Simulation again." };
+  }
   if (error?.status === 400 && /API key/i.test(msg)) {
     return { status: 401, error: "Invalid Gemini API key. Get a fresh key at aistudio.google.com/apikey" };
   }
-  if (error?.status === 503 || /UNAVAILABLE|high demand|overloaded/i.test(msg)) {
+  if (error?.status === 503 || /high demand|overloaded/i.test(msg)) {
     return { status: 503, error: "Gemini is busy right now. Wait a few seconds and try Start Simulation again." };
   }
   if (error?.status === 429 || /quota|rate limit/i.test(msg)) {
@@ -155,14 +184,20 @@ function getLangInstruction(language) {
   return ""; // English — default
 }
 
-function buildQuestionPrompt(role, resumeContext, isCodingRound, candidateName, drillFocus = null, language = "English") {
+function postingLine(jobDescription) {
+  const text = String(jobDescription || "").trim().slice(0, 1500);
+  if (!text) return "";
+  return `\n\nJob posting the candidate applied to. Ask about its actual requirements, not a generic version of the title:\n${text}`;
+}
+
+function buildQuestionPrompt(role, resumeContext, isCodingRound, candidateName, drillFocus = null, language = "English", jobDescription = "") {
   const langLine = getLangInstruction(language);
 
   if (isCodingRound) {
     const drillLine = drillFocus
       ? `\nFocus: This is a targeted drill. Design the problem to specifically test: "${drillFocus}".`
       : "";
-    return `You are a technical interviewer conducting a coding interview for a ${role} position.${drillLine}${langLine}
+    return `You are a technical interviewer conducting a coding interview for a ${role} position.${drillLine}${postingLine(jobDescription)}${langLine}
 Generate ONE coding problem. Include:
 1. Clear problem statement
 2. Input/Output format
@@ -183,7 +218,7 @@ Output ONLY the problem. No extra commentary.`;
     ? `\n\nDRILL: Open with a question that directly probes the candidate's weakness in: "${drillFocus}". Be natural — don't mention it's a drill.`
     : "";
 
-  return `You are a real human interviewer on a Zoom call for a ${role} role.${resumeSection}${drillLine}${langLine}
+  return `You are a real human interviewer on a Zoom call for a ${role} role.${resumeSection}${postingLine(jobDescription)}${drillLine}${langLine}
 
 Open the interview exactly like a real person would — casual, direct, no corporate-speak.
 
@@ -195,8 +230,8 @@ HARD RULES — breaking any of these is failure:
 - Output ONLY the question — nothing else`;
 }
 
-async function* streamQuestionChunks(role, userApiKey, resumeContext = null, isCodingRound = false, candidateName = null, drillFocus = null, language = "English") {
-  const prompt = buildQuestionPrompt(role, resumeContext, isCodingRound, candidateName, drillFocus, language);
+async function* streamQuestionChunks(role, userApiKey, resumeContext = null, isCodingRound = false, candidateName = null, drillFocus = null, language = "English", jobDescription = "") {
+  const prompt = buildQuestionPrompt(role, resumeContext, isCodingRound, candidateName, drillFocus, language, jobDescription);
   const firstName = getFirstName(resumeContext, candidateName);
   const client = getAI(userApiKey);
   const stream = await generateContentWithFallback(client, prompt, { stream: true });
@@ -218,6 +253,7 @@ module.exports = {
   extractResponseText,
   getUserKey,
   platformKeyAvailable,
+  isBillingBlocked,
   mapGeminiError,
   generateContentWithFallback,
 };

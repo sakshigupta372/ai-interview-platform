@@ -1,3 +1,6 @@
+const dns = require("dns");
+dns.setDefaultResultOrder("ipv4first");
+
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
@@ -37,6 +40,8 @@ const mentorRoute = require("./routes/mentor");
 const resumeRoute = require("./routes/resume");
 const coachRoute = require("./routes/coach");
 const prepRoute = require("./routes/prep");
+const goalsRoute = require("./routes/goals");
+const adminRoute = require("./routes/admin");
 const { rateLimit } = require("./middleware/rateLimit");
 
 // Unauthenticated, cost-bearing endpoints: cap requests per IP.
@@ -49,6 +54,8 @@ app.use("/mentor", mentorRoute);
 app.use("/resume", resumeRoute);
 app.use("/coach", coachRoute);
 app.use("/prep", prepRoute);
+app.use("/goals", goalsRoute);
+app.use("/admin", adminRoute);
 
 app.get("/", (req, res) => {
   res.send("NEXUS.AI API + MongoDB Running...");

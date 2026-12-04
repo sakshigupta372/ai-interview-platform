@@ -1,22 +1,28 @@
 const express = require("express");
 const router = express.Router();
 
-const { streamQuestionChunks, getUserKey, platformKeyAvailable, mapGeminiError } = require("../ai/llm");
+const { streamQuestionChunks, platformKeyAvailable, mapGeminiError } = require("../ai/llm");
 const { evaluateAnswer } = require("../ai/evaluate");
 const { generateFollowUp, streamFollowUpChunks } = require("../ai/followUp");
 const { synthesizeSpeech } = require("../ai/tts");
 const sessionService = require("../services/session");
 const userService = require("../services/user");
 const { requireAuth, loadOwnedSession } = require("../middleware/auth");
+const { rateLimit } = require("../middleware/rateLimit");
+
+// Stops one account from burning the platform Gemini key by restarting all day.
+const startLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 12,
+  key: (req) => req.auth?.userId || req.ip,
+});
 
 const MAX_QUESTIONS = 5;
 const KEY_REQUIRED = "Gemini API key required.";
 
 // Returns the key to pass to the AI helpers (null = platform key), or undefined
 // when this session is not allowed to use the platform key.
-function sessionApiKey(session, userApiKey) {
-  const ownKey = getUserKey(userApiKey);
-  if (ownKey) return ownKey;
+function sessionApiKey(session) {
   if (session.usesPlatformKey && platformKeyAvailable()) return null;
   return undefined;
 }
@@ -60,40 +66,37 @@ router.get("/quota", requireAuth, async (req, res) => {
 });
 
 // 1. START — streaming version (creates session + streams opening question)
-router.post("/stream-start", requireAuth, async (req, res) => {
+router.post("/stream-start", requireAuth, startLimiter, async (req, res) => {
   const clerkId = req.auth.userId;
-  const { role, userApiKey, resumeContext, isCodingRound, candidateName, drillFocus, language } = req.body;
+  const { role, resumeContext, isCodingRound, candidateName, drillFocus, language, jobDescription } = req.body;
+  const posting = String(jobDescription || "").slice(0, 4000);
   if (!role) return res.status(400).json({ error: "Role is required" });
+  if (!platformKeyAvailable()) return res.status(400).json({ error: KEY_REQUIRED });
 
-  const ownKey = getUserKey(userApiKey);
-  let usesPlatformKey = false;
-  if (!ownKey) {
-    if (!platformKeyAvailable()) return res.status(400).json({ error: KEY_REQUIRED });
-    let grant;
-    try {
-      grant = await userService.consumeFreeInterview(clerkId);
-    } catch (error) {
-      console.error("free quota error:", error);
-      return res.status(500).json({ error: "Could not check your free interviews. Try again." });
-    }
-    if (!grant.granted) {
-      return res.status(402).json({
-        code: "FREE_LIMIT_REACHED",
-        error: `You've used your ${grant.limit} free interviews. Add your own free Gemini key to keep practising.`,
-      });
-    }
-    usesPlatformKey = true;
+  let grant;
+  try {
+    grant = await userService.consumeFreeInterview(clerkId);
+  } catch (error) {
+    console.error("free quota error:", error);
+    return res.status(500).json({ error: "Could not check your free interviews. Try again." });
+  }
+  if (!grant.granted) {
+    return res.status(402).json({
+      code: "FREE_LIMIT_REACHED",
+      error: `You've used your ${grant.limit} free interviews.`,
+    });
   }
 
-  console.log("stream-start", { role: String(role).slice(0, 80), coding: !!isCodingRound, ownKey: Boolean(ownKey) });
+  console.log("stream-start", { role: String(role).slice(0, 80), coding: !!isCodingRound });
   sseSetup(res);
 
   let fullQuestion = "";
+  let session = null;
   try {
-    const session = await sessionService.createSession(role, clerkId, { usesPlatformKey });
+    session = await sessionService.createSession(role, clerkId, { usesPlatformKey: true, jobDescription: posting });
     sseWrite(res, { type: "session", sessionId: session.sessionId });
 
-    const stream = streamQuestionChunks(role, ownKey, resumeContext || null, !!isCodingRound, candidateName || null, drillFocus || null, language || "English");
+    const stream = streamQuestionChunks(role, null, resumeContext || null, !!isCodingRound, candidateName || null, drillFocus || null, language || "English", posting);
     for await (const chunk of stream) {
       fullQuestion += chunk;
       sseWrite(res, { type: "chunk", text: chunk });
@@ -104,8 +107,11 @@ router.post("/stream-start", requireAuth, async (req, res) => {
     res.end();
   } catch (error) {
     console.error("stream-start error:", error);
-    if (usesPlatformKey && !fullQuestion) {
+    if (!fullQuestion) {
       await userService.refundFreeInterview(clerkId).catch((e) => console.error("free quota refund error:", e));
+    }
+    if (session && !fullQuestion) {
+      await sessionService.deleteSession(session.sessionId).catch(() => {});
     }
     const mapped = mapGeminiError(error);
     sseWrite(res, { type: "error", error: mapped.error });
@@ -122,7 +128,7 @@ router.post("/evaluate", requireAuth, async (req, res) => {
     const session = await loadOwnedSession(sessionService, req, res, sessionId);
     if (!session) return;
     if (session.status === "completed") return res.status(400).json({ error: "Session already completed." });
-    const apiKey = sessionApiKey(session, userApiKey);
+    const apiKey = sessionApiKey(session);
     if (apiKey === undefined) return res.status(400).json({ error: KEY_REQUIRED });
 
     const questionTheyAreAnswering = session.currentQuestion;
@@ -167,7 +173,7 @@ router.post("/stream-next", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Database fetch failed" });
   }
   if (!session) return;
-  const apiKey = sessionApiKey(session, userApiKey);
+  const apiKey = sessionApiKey(session);
   if (apiKey === undefined) return res.status(400).json({ error: KEY_REQUIRED });
 
   sseSetup(res);
@@ -184,7 +190,8 @@ router.post("/stream-next", requireAuth, async (req, res) => {
       !!isCodingRound,
       resumeContext || null,
       candidateName || null,
-      language || "English"
+      language || "English",
+      session.jobDescription || ""
     );
 
     for await (const chunk of stream) {
@@ -212,7 +219,7 @@ router.post("/answer", requireAuth, async (req, res) => {
     const session = await loadOwnedSession(sessionService, req, res, sessionId);
     if (!session) return;
     if (session.status === "completed") return res.status(400).json({ error: "This interview session is already completed." });
-    const apiKey = sessionApiKey(session, userApiKey);
+    const apiKey = sessionApiKey(session);
     if (apiKey === undefined) return res.status(400).json({ error: KEY_REQUIRED });
 
     const questionTheyAreAnswering = session.currentQuestion;

@@ -1,6 +1,6 @@
 // Minimal in-memory fixed-window rate limiter keyed by client IP.
 // Per-process only, which is fine for a single Render instance.
-function rateLimit({ windowMs, max }) {
+function rateLimit({ windowMs, max, key: keyFn }) {
   const hits = new Map();
 
   setInterval(() => {
@@ -10,7 +10,7 @@ function rateLimit({ windowMs, max }) {
 
   return function limiter(req, res, next) {
     const now = Date.now();
-    const key = req.ip || "unknown";
+    const key = (keyFn ? keyFn(req) : null) || req.ip || "unknown";
     let entry = hits.get(key);
     if (!entry || entry.reset <= now) {
       entry = { count: 0, reset: now + windowMs };

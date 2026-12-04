@@ -1,20 +1,23 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Zap,
   Mic, MicOff, Lightbulb, Target, Brain, Activity,
-  Download, Key, X, Volume2, Video,
+  Download, Volume2, Video,
 } from "lucide-react";
 import { getApiBase } from "@/lib/api";
-import { APP_NAME, loadGeminiKey, saveGeminiKey, loadResumeContext, saveResumeContext } from "@/lib/brand";
+import { APP_NAME, loadResumeContext, saveResumeContext, saveActiveInterview, loadActiveInterview, clearActiveInterview } from "@/lib/brand";
+import { messagesFromSession, questionNumberFromChat, QUESTIONS_PER_INTERVIEW } from "@/lib/resumeInterview";
 import { toast } from "@/lib/toast";
 import { speak as ttsSpeak, cancelSpeech, loadElevenLabsKey, saveElevenLabsKey, unlockSpeech, primeInterviewerVoice, setVoiceSpeed, loadVoiceSpeed, playAck, warmupAcks, flushSpokenSentences } from "@/lib/tts";
 import { interviewerTitle, interviewerPromptRole, toneLabel } from "@/lib/persona";
 import { DeepgramSTT, loadDeepgramKey, saveDeepgramKey } from "@/lib/deepgramSTT";
 import InterviewerAvatar from "@/components/InterviewerAvatar";
+import ScoreChart from "@/components/ScoreChart";
 import VideoCallPanel from "@/components/VideoCallPanel";
 import LandingPage from "@/components/LandingPage";
 import SetupEngine from "@/components/SetupEngine";
@@ -26,6 +29,19 @@ import dynamic from "next/dynamic";
 const CodeEditor = dynamic(() => import("@/components/CodeEditor"), { ssr: false });
 
 const SETUP_DRAFT_KEY = "nexus_setup_draft";
+const REPORT_KEY = "nexus_last_report";
+
+function pathForStage(stage) {
+  if (stage === "setup" || stage === "interview") return "/interview";
+  if (stage === "debrief" || stage === "dashboard") return "/report";
+  return "/";
+}
+
+function stageFromPath(path) {
+  if (path === "/interview") return "setup";
+  if (path === "/report") return "debrief";
+  return "landing";
+}
 
 function readSetupDraft() {
   if (typeof window === "undefined") return null;
@@ -214,6 +230,7 @@ async function readSSEStream(url, body, onChunk, onSession, onDone, onError, get
       try {
         const data = JSON.parse(line.slice(6));
         if (data.type === "session") onSession?.(data.sessionId);
+        else if (data.type === "notice" && data.text) toast.info(data.text, 6000);
         else if (data.type === "chunk") onChunk?.(data.text);
         else if (data.type === "done") onDone?.(data.fullQuestion);
         else if (data.type === "error") onError?.(data.error);
@@ -226,24 +243,31 @@ async function readSSEStream(url, body, onChunk, onSession, onDone, onError, get
 export default function Home() {
   const { userId, isLoaded, getToken } = useAuth();
   const { user } = useUser();
+  const pathname = usePathname();
+  const router = useRouter();
 
-  const [stage, setStage] = useState("landing");
+  const [stage, setStageState] = useState(() => stageFromPath(pathname));
+  const setStage = (next) => {
+    setStageState(next);
+    const path = pathForStage(next);
+    if (pathname !== path) router.push(path);
+  };
   const [startError, setStartError] = useState("");
-  const [apiKeyInput, setApiKeyInput] = useState("");
-  const [apiKeyError, setApiKeyError] = useState("");
-  const [showKeyModal, setShowKeyModal] = useState(false);
   const [streamingText, setStreamingText] = useState("");
   const [role, setRole] = useState("");
+  const [jobDescription, setJobDescription] = useState("");
+  const [goals, setGoals] = useState([]);
   const [persona, setPersona] = useState("Harsh Tech Lead");
   const [company, setCompany] = useState("Agnostic");
   const [interviewType, setInterviewType] = useState("Technical");
   const [timerMode, setTimerMode] = useState("Pressure Mode");
   const [language, setLanguage] = useState("English");
-  const [voiceSpeed, setVoiceSpeedState] = useState(1.5);
+  const [voiceSpeed, setVoiceSpeedState] = useState(1);
 
   const [sessionId, setSessionId] = useState("");
-  const [userApiKey, setUserApiKey] = useState("");
   const [freeQuota, setFreeQuota] = useState(null); // { limit, used, remaining, platformKeyAvailable }
+  const [resumeOffer, setResumeOffer] = useState(null);
+  const [showMobileStats, setShowMobileStats] = useState(false);
   const [resumeContext, setResumeContext] = useState(null);
   const [resumeFile, setResumeFile] = useState(null);
   const [isParsingResume, setIsParsingResume] = useState(false);
@@ -261,13 +285,11 @@ export default function Home() {
   const [elevenLabsKey, setElevenLabsKey] = useState("");
   const [deepgramKey, setDeepgramKey] = useState("");
 
-  // After Clerk loads and user is signed in, check if we already have their key in sessionStorage.
-  // If not, redirect them to the API Key entry screen.
+  // After Clerk loads, restore a saved setup draft. A previously pasted Gemini key is discarded.
   useEffect(() => {
     if (!isLoaded) return;
     if (userId) {
-      const saved = loadGeminiKey();
-      if (saved) setUserApiKey(saved);
+      try { sessionStorage.removeItem("nexus_gemini_key"); sessionStorage.removeItem("careerforge_gemini_key"); } catch {}
       const savedResume = loadResumeContext();
       if (savedResume) setResumeContext(savedResume);
       const el = loadElevenLabsKey(); if (el) setElevenLabsKey(el);
@@ -287,14 +309,15 @@ export default function Home() {
       if (draft.persona) setPersona(draft.persona);
       if (draft.timerMode) setTimerMode(draft.timerMode);
       if (draft.language) setLanguage(draft.language);
-      setStage(draft.stage === "api-key" ? "api-key" : "setup");
+      if (typeof draft.jobDescription === "string") setJobDescription(draft.jobDescription);
+      setStage("setup");
     }
   }, [isLoaded, userId]);
 
   useEffect(() => {
-    if (stage !== "setup" && stage !== "api-key") return;
-    writeSetupDraft({ open: true, stage, interviewType, role, company, persona, timerMode, language });
-  }, [stage, interviewType, role, company, persona, timerMode, language]);
+    if (stage !== "setup") return;
+    writeSetupDraft({ open: true, stage, interviewType, role, company, persona, timerMode, language, jobDescription });
+  }, [stage, interviewType, role, company, persona, timerMode, language, jobDescription]);
 
   const playTone = (freq = 880, dur = 0.08) => {
     try {
@@ -318,6 +341,19 @@ export default function Home() {
   const [isTyping, setIsTyping] = useState(false);
   const [isAdjusting, setIsAdjusting] = useState(false);
   const [finalSummary, setFinalSummary] = useState(null);
+
+  useEffect(() => {
+    if (!finalSummary) return;
+    try { sessionStorage.setItem(REPORT_KEY, JSON.stringify(finalSummary)); } catch {}
+  }, [finalSummary]);
+
+  useEffect(() => {
+    if (finalSummary || pathname !== "/report") return;
+    try {
+      const raw = sessionStorage.getItem(REPORT_KEY);
+      if (raw) setFinalSummary(JSON.parse(raw));
+    } catch {}
+  }, [pathname, finalSummary]);
 
   const [isRecording, setIsRecording] = useState(false);
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
@@ -467,7 +503,7 @@ export default function Home() {
   const apiBase = getApiBase();
   const isCodingRound = interviewType === "Coding Round";
   const freeInterviewAvailable = Boolean(freeQuota?.platformKeyAvailable && freeQuota.remaining > 0);
-  const canUseAi = Boolean(userApiKey) || freeInterviewAvailable;
+  const canUseAi = freeQuota == null || freeInterviewAvailable;
 
   // ─── Free interviews on the platform key ─────────────────────────────────
   const refreshQuota = async () => {
@@ -489,13 +525,117 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, userId]);
 
+  const loadGoals = async () => {
+    try {
+      const token = await getToken();
+      const res = await axios.get(`${apiBase}/goals`, { headers: { Authorization: `Bearer ${token}` } });
+      setGoals(Array.isArray(res.data.goals) ? res.data.goals : []);
+    } catch {
+      setGoals([]);
+    }
+  };
+
+  useEffect(() => {
+    if (!isLoaded || !userId) return;
+    loadGoals();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaded, userId]);
+
+  const saveGoal = async () => {
+    if (!role.trim()) { toast.error("Enter a target role before saving."); return; }
+    try {
+      const token = await getToken();
+      const res = await axios.post(`${apiBase}/goals`, {
+        role: role.trim(),
+        company,
+        jobDescription: jobDescription.trim(),
+        resumeLabel: resumeFile?.name || resumeContext?.recent_role || "",
+      }, { headers: { Authorization: `Bearer ${token}` } });
+      setGoals((list) => [res.data.goal, ...list].slice(0, 12));
+      toast.success("Application saved.");
+    } catch (e) {
+      toast.error(e.response?.data?.error || "Could not save this application.");
+    }
+  };
+
+  const useGoal = (goal) => {
+    setRole(goal.role || "");
+    if (goal.company) setCompany(goal.company);
+    setJobDescription(goal.jobDescription || "");
+  };
+
+  const deleteGoal = async (id) => {
+    setGoals((list) => list.filter((g) => g._id !== id));
+    try {
+      const token = await getToken();
+      await axios.delete(`${apiBase}/goals/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+    } catch {
+      loadGoals();
+      toast.error("Could not delete that application.");
+    }
+  };
+
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
+
+  useEffect(() => {
+    const current = stageRef.current;
+    if (pathname === "/" && current !== "landing") setStageState("landing");
+    else if (pathname === "/interview" && current !== "setup" && current !== "interview") setStageState("setup");
+    else if (pathname === "/report" && current !== "debrief" && current !== "dashboard") setStageState("debrief");
+  }, [pathname]);
+
+  const restoreInterview = (session, meta = {}) => {
+    setSessionId(session.sessionId);
+    setChatHistory(messagesFromSession(session));
+    setCurrentDifficulty(session.currentDifficulty || "Medium");
+    setStrengths(session.globalStrengths || []);
+    setWeaknesses(session.globalWeaknesses || []);
+    if (meta.role) setRole(meta.role);
+    if (meta.company) setCompany(meta.company);
+    if (meta.persona) setPersona(meta.persona);
+    if (meta.interviewType) setInterviewType(meta.interviewType);
+    if (meta.timerMode) setTimerMode(meta.timerMode);
+    if (meta.language) setLanguage(meta.language);
+    setAnswer("");
+    setStreamingText("");
+    setResumeOffer(null);
+    setStage("interview");
+  };
+
+  useEffect(() => {
+    if (stage !== "landing" || !isLoaded || !userId) return;
+    const meta = loadActiveInterview();
+    if (!meta) { setResumeOffer(null); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await getToken();
+        const res = await axios.get(`${apiBase}/interview/session/${meta.sessionId}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          timeout: 20000,
+        });
+        if (cancelled || stageRef.current !== "landing") return;
+        const session = res.data;
+        if (!session || session.status !== "active" || !session.currentQuestion) {
+          clearActiveInterview();
+          setResumeOffer(null);
+          return;
+        }
+        setResumeOffer({ session, meta });
+      } catch {
+        if (!cancelled) { clearActiveInterview(); setResumeOffer(null); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [stage, isLoaded, userId, getToken, apiBase]);
+
   // ─── Resume upload (setup screen) ────────────────────────────────────────
-  const parseResume = async (file, key) => {
+  const parseResume = async (file) => {
     setIsParsingResume(true);
     try {
       const form = new FormData();
       form.append("resume", file);
-      if (key) form.append("userApiKey", key);
       const token = await getToken();
       const res = await axios.post(`${apiBase}/resume/parse`, form, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -506,7 +646,7 @@ export default function Home() {
         saveResumeContext(res.data.context);
       } else {
         setResumeFile(null);
-        toast.error("Couldn't read details from that resume. Check your API key or try another PDF.");
+        toast.error("Couldn't read details from that resume. Try another PDF.");
       }
     } catch (e) {
       setResumeFile(null);
@@ -523,7 +663,7 @@ export default function Home() {
     setResumeFile(file);
     setResumeContext(null);
     saveResumeContext(null);
-    if (canUseAi) parseResume(file, userApiKey);
+    if (canUseAi) parseResume(file);
   };
 
   const handleResumeClear = () => {
@@ -534,9 +674,9 @@ export default function Home() {
 
   // A file picked before AI access existed gets read as soon as a key or free quota arrives.
   useEffect(() => {
-    if (resumeFile && canUseAi && !resumeContext && !isParsingResume) parseResume(resumeFile, userApiKey);
+    if (resumeFile && canUseAi && !resumeContext && !isParsingResume) parseResume(resumeFile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canUseAi, userApiKey, resumeFile]);
+  }, [canUseAi, resumeFile]);
 
   // ─── Config modal open/close ─────────────────────────────────────────────
   const openConfig = (type) => {
@@ -550,17 +690,6 @@ export default function Home() {
     if (typeof window !== "undefined" && window.location.hash) {
       window.history.replaceState(null, "", window.location.pathname || "/");
     }
-  };
-
-  // ─── Change API key ──────────────────────────────────────────────────────
-  const handleChangeKey = () => { setApiKeyInput(""); setApiKeyError(""); setShowKeyModal(true); };
-  const confirmNewKey = () => {
-    if (apiKeyInput.trim().length < 10) { setApiKeyError("That doesn't look like a valid API key."); return; }
-    saveGeminiKey(apiKeyInput.trim());
-    setUserApiKey(apiKeyInput.trim());
-    setShowKeyModal(false);
-    setApiKeyInput("");
-    setApiKeyError("");
   };
 
   const downloadReport = async () => {
@@ -652,7 +781,7 @@ export default function Home() {
     try {
       await readSSEStream(
         `${apiBase}/interview/stream-start`,
-        { role: ctx, userApiKey, resumeContext: resumeContext || undefined, isCodingRound, candidateName: getCandidateName() || undefined, drillFocus: drillMode?.weakness || undefined, language },
+        { role: ctx, resumeContext: resumeContext || undefined, isCodingRound, candidateName: getCandidateName() || undefined, drillFocus: drillMode?.weakness || undefined, language, jobDescription: jobDescription.trim() },
         (chunk) => {
           accum += chunk;
           setStreamingText(accum);
@@ -663,6 +792,15 @@ export default function Home() {
           setSessionId(sid);
           setCurrentDifficulty("Medium");
           clearSetupDraft();
+          saveActiveInterview({
+            sessionId: sid,
+            role,
+            company,
+            persona,
+            interviewType,
+            timerMode,
+            language,
+          });
           setStage("interview");
         },
         (fullQuestion) => {
@@ -702,7 +840,7 @@ export default function Home() {
     } finally {
       setIsTyping(false);
       busyRef.current = false;
-      if (!userApiKey) refreshQuota();
+      refreshQuota();
     }
   };
 
@@ -756,7 +894,7 @@ export default function Home() {
         const token = await getToken();
         const res = await axios.post(
           `${apiBase}/interview/evaluate`,
-          { sessionId, answer: userAns, userApiKey, isCodingRound, language },
+          { sessionId, answer: userAns, isCodingRound, language },
           { timeout: 90000, headers: { Authorization: `Bearer ${token}` } }
         );
         applyEval(res.data);
@@ -772,6 +910,8 @@ export default function Home() {
         const data = await runEval();
         setIsTyping(false);
         if (data?.isComplete || data?.sessionSummary) {
+          clearActiveInterview();
+          setResumeOffer(null);
           setFinalSummary(data.sessionSummary || data);
           setStage("debrief");
         } else {
@@ -796,7 +936,6 @@ export default function Home() {
         {
           sessionId,
           answer: userAns,
-          userApiKey,
           resumeContext: resumeContext || undefined,
           isCodingRound,
           candidateName: getCandidateName() || undefined,
@@ -841,9 +980,21 @@ export default function Home() {
   // Keep the timer effect pointed at the latest submitAnswer (avoids stale closures).
   useEffect(() => { submitAnswerRef.current = submitAnswer; });
 
+  useEffect(() => {
+    if (stage !== "interview") return;
+    const onKey = (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.repeat) {
+        e.preventDefault();
+        submitAnswerRef.current?.();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stage]);
+
   // ─── Render ────────────────────────────────────────────────────────────────
   const showLanding = stage === "landing";
-  const showSetup = stage === "setup" || stage === "api-key";
+  const showSetup = stage === "setup";
 
   return (
     <>
@@ -852,8 +1003,9 @@ export default function Home() {
           onStart={openConfig}
           userId={userId}
           isLoaded={isLoaded}
-          userApiKey={userApiKey}
-          onChangeKey={handleChangeKey}
+          resumeOffer={resumeOffer}
+          onResume={() => resumeOffer && restoreInterview(resumeOffer.session, resumeOffer.meta)}
+          onDiscardResume={() => { clearActiveInterview(); setResumeOffer(null); }}
         />
       )}
       {showSetup && (
@@ -863,8 +1015,6 @@ export default function Home() {
           onStart={startInterview}
           isLoaded={isLoaded}
           userId={userId}
-          userApiKey={userApiKey}
-          setUserApiKey={setUserApiKey}
           freeQuota={freeQuota}
           role={role}
           setRole={setRole}
@@ -879,12 +1029,6 @@ export default function Home() {
           isTyping={isTyping}
           drillMode={drillMode}
           setDrillMode={setDrillMode}
-          apiKeyInput={apiKeyInput}
-          setApiKeyInput={setApiKeyInput}
-          apiKeyError={apiKeyError}
-          setApiKeyError={setApiKeyError}
-          onNeedKey={() => setStage("api-key")}
-          onKeySaved={() => setStage("setup")}
           startError={startError}
           language={language}
           setLanguage={setLanguage}
@@ -893,43 +1037,17 @@ export default function Home() {
           isParsingResume={isParsingResume}
           onResumeUpload={handleResumeUpload}
           onResumeClear={handleResumeClear}
+          jobDescription={jobDescription}
+          setJobDescription={setJobDescription}
+          goals={goals}
+          onSaveGoal={saveGoal}
+          onUseGoal={useGoal}
+          onDeleteGoal={deleteGoal}
         />
       )}
-      {/* ── Change Key Modal ── */}
-      <AnimatePresence>
-        {showKeyModal && (
-          <motion.div key="key-modal"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(14,26,58,0.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, backdropFilter: "blur(8px)" }}
-            onClick={(e) => { if (e.target === e.currentTarget) setShowKeyModal(false); }}
-          >
-            <motion.div initial={{ scale: 0.95, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 10 }}
-              style={{ ...panel, padding: "36px 32px", width: "100%", maxWidth: 420, position: "relative" }}>
-              <button onClick={() => setShowKeyModal(false)} style={{ position: "absolute", top: 14, right: 14, background: "none", border: "none", color: "#9AA0B8", cursor: "pointer", padding: 4 }}>
-                <X size={16} />
-              </button>
-              <h2 style={{ fontSize: 20, fontWeight: 800, margin: "0 0 6px", color: "#0E1A3A" }}>{userApiKey ? "Change Gemini Key" : "Add Your Gemini Key"}</h2>
-              <p style={{ fontSize: 12, color: "#596079", margin: "0 0 24px", lineHeight: 1.6 }}>
-                {userApiKey ? "Your current key will be replaced for this session." : "Your own key gives unlimited interviews. It stays in this browser tab."}
-              </p>
-              <input type="password" value={apiKeyInput}
-                onChange={e => { setApiKeyInput(e.target.value); setApiKeyError(""); }}
-                onKeyDown={e => e.key === "Enter" && confirmNewKey()}
-                placeholder="AIzaSy..." autoFocus
-                style={{ ...inputStyle, fontFamily: "monospace", letterSpacing: "0.06em", marginBottom: 8 }}
-              />
-              {apiKeyError && <p style={{ fontSize: 11, color: "rgba(255,80,80,0.85)", marginBottom: 12 }}>{apiKeyError}</p>}
-              <button onClick={confirmNewKey}
-                style={{ width: "100%", padding: "13px 0", borderRadius: 12, border: "none", cursor: "pointer", background: apiKeyInput.trim().length > 10 ? "#4A3DF0" : "#E3E5F1", color: apiKeyInput.trim().length > 10 ? "#fff" : "#9AA0B8", fontWeight: 600, fontSize: 14, marginTop: 4 }}>
-                Update Key →
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {!showLanding && !showSetup && (
     <div className="nx-room">
+      <div className="nx-grain" aria-hidden="true" />
       <ShapeGrid />
 
       {/* NAV */}
@@ -944,7 +1062,7 @@ export default function Home() {
         </button>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {isLoaded && !userId && (
-            <SignInButton mode="modal">
+            <SignInButton mode="redirect">
               <button type="button" className="nav-txt-btn">Log in</button>
             </SignInButton>
           )}
@@ -952,10 +1070,6 @@ export default function Home() {
             <>
               <button onClick={() => window.location.href = "/mentor"} className="nav-txt-btn">Mentor</button>
               <button onClick={() => window.location.href = "/profile"} className="nav-txt-btn">History</button>
-              <button onClick={handleChangeKey} title={userApiKey ? "Change Gemini API Key" : "Add your Gemini API Key"}
-                style={{ background: "#fff", border: "1px solid #E3E5F1", borderRadius: 8, padding: "7px 10px", color: "#596079", cursor: "pointer", display: "flex", alignItems: "center" }}>
-                <Key size={13} />
-              </button>
               <UserButton />
             </>
           )}
@@ -973,7 +1087,7 @@ export default function Home() {
               className="interview-grid"
             >
               {/* Chat */}
-              <div style={{ ...panel, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+              <div className="interview-chat" style={{ ...panel, display: "flex", flexDirection: "column", overflow: "hidden" }}>
                 {/* Header */}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 20px", borderBottom: "1px solid #E3E5F1" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -983,8 +1097,14 @@ export default function Home() {
                       <p style={{ fontSize: 10, color: "#596079", margin: 0, letterSpacing: "0.06em", textTransform: "uppercase" }}>{interviewType} · {company === "Agnostic" ? "General" : company} · {toneLabel(persona)}</p>
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, padding: "4px 12px", borderRadius: 99, border: "1px solid #E3E5F1", background: "#fff", color: "#36405F", letterSpacing: "0.04em" }}>
+                      Question {questionNumberFromChat(chatHistory)} of {QUESTIONS_PER_INTERVIEW}
+                    </span>
                     <span style={{ fontSize: 10, fontWeight: 700, padding: "4px 12px", borderRadius: 99, border: "1px solid #DCE0FA", background: "#ECEBFE", color: "#4A3DF0", letterSpacing: "0.06em", textTransform: "uppercase" }}>{currentDifficulty}</span>
+                    <button type="button" className="interview-stats-toggle" onClick={() => setShowMobileStats((v) => !v)}>
+                      {showMobileStats ? "Hide stats" : "Stats"}
+                    </button>
                     {timerMode !== "Practice Mode" && (
                       <span className={timeLeft <= 10 ? "timer-urgent" : ""} style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 700, padding: "4px 12px", borderRadius: 8, border: `1px solid ${timeLeft <= 15 ? "#E5484D" : "#E3E5F1"}`, color: timeLeft <= 15 ? "#E5484D" : "#36405F", background: "#fff" }}>
                         {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}
@@ -1028,7 +1148,7 @@ export default function Home() {
                   {interviewType === "Technical" && "FORMAT: 1. Concept  2. Implementation  3. Edge Cases"}
                   {interviewType === "System Design" && "FORMAT: 1. Requirements  2. Architecture  3. Bottlenecks"}
                   {interviewType === "HR & Culture" && "STAR: Situation → Task → Action → Result"}
-                  {interviewType === "Coding Round" && "Write your solution then hit Submit — AI reviews it (code is not executed) and estimates time & space complexity"}
+                  {interviewType === "Coding Round" && "Write your solution then hit Submit — AI reviews it (code is not executed) and estimates time & space complexity. Ctrl+Enter submits."}
                 </div>
 
                 {/* Input */}
@@ -1045,7 +1165,7 @@ export default function Home() {
                       </div>
                     ) : (
                       <textarea value={answer} onChange={e => setAnswer(e.target.value)}
-                        placeholder={isRecording ? "Listening… speak now" : "Type, or click the mic to speak"}
+                        placeholder={isRecording ? "Listening… speak now" : "Type your answer · Ctrl+Enter to submit"}
                         rows={2}
                         style={{ width: "100%", background: "#fff", border: "1px solid #E3E5F1", borderRadius: 12, padding: "11px 50px 11px 14px", fontSize: 13, color: "#0E1A3A", fontFamily: "inherit", outline: "none", resize: "none", boxSizing: "border-box" }} />
                     )}
@@ -1058,7 +1178,7 @@ export default function Home() {
               </div>
 
               {/* Sidebar */}
-              <div className="interview-sidebar">
+              <div className={showMobileStats ? "interview-sidebar open" : "interview-sidebar"}>
                 <div style={{ ...panel, padding: 12 }}>
                   <p style={{ ...label, marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
                     <Video size={12} /> Video Call
@@ -1073,7 +1193,7 @@ export default function Home() {
                 <div style={{ ...panel, padding: 20 }}>
                   <p style={{ ...label, marginBottom: 10 }}>Voice speed</p>
                   <div className="nx-speed" role="group" aria-label="Voice speed">
-                    {[1, 1.5, 2].map((rate) => (
+                    {[1, 1.15, 1.3].map((rate) => (
                       <button
                         key={rate}
                         type="button"
@@ -1116,10 +1236,20 @@ export default function Home() {
           )}
 
           {/* ══ DEBRIEF ══════════════════════════════════════════════════════ */}
+          {(stage === "debrief" || stage === "dashboard") && !finalSummary && (
+            <div style={{ ...panel, padding: "48px 32px", maxWidth: 520, textAlign: "center" }}>
+              <h2 style={{ margin: "0 0 8px", fontSize: 24 }}>No report yet</h2>
+              <p style={{ color: "#596079", margin: "0 0 20px" }}>Finish an interview and the score report shows up on this page.</p>
+              <button type="button" onClick={() => setStage("setup")} style={{ padding: "12px 18px", borderRadius: 10, border: "none", background: "#4A3DF0", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                Start an interview
+              </button>
+            </div>
+          )}
+
           {stage === "debrief" && finalSummary && (
             <motion.div key="debrief" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
               style={{ width: "100%", maxWidth: 820 }}>
-              <div style={{ ...panel, padding: "40px 44px" }}>
+              <div className="nx-debrief" style={{ ...panel, padding: "40px 44px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
                   <div>
                     <h2 style={{ fontSize: 26, fontWeight: 900, letterSpacing: "-0.02em", margin: "0 0 4px" }}>Debrief</h2>
@@ -1136,7 +1266,7 @@ export default function Home() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                   {finalSummary.history.map((item, idx) => {
                     const s = item?.evaluation?.score ?? 0;
-                    const col = s >= 7 ? "rgba(100,255,150,0.8)" : s >= 5 ? "rgba(255,200,80,0.8)" : "rgba(255,100,100,0.8)";
+                    const col = s >= 7 ? "#0B6B60" : s >= 5 ? "#9A4507" : "#FF5B37";
                     return (
                       <div key={idx} style={{ background: "#FBFAF7", border: "1px solid #E3E5F1", borderRadius: 14, overflow: "hidden" }}>
                         {/* Question header */}
@@ -1154,8 +1284,8 @@ export default function Home() {
                           </p>
 
                           {/* Score bar */}
-                          <div style={{ width: "100%", height: 2, background: "#ECEBFE", borderRadius: 99 }}>
-                            <div style={{ width: `${s * 10}%`, height: "100%", background: col, borderRadius: 99, transition: "width .8s ease" }} />
+                          <div style={{ width: "100%", height: 6, background: "rgba(23,22,18,0.06)", borderRadius: 99, overflow: "hidden" }}>
+                            <div className="nx-fill" style={{ width: `${Math.max(s * 10, s ? 6 : 0)}%`, height: "100%", background: col, borderRadius: 99, animationDelay: `${idx * 0.06}s` }} />
                           </div>
 
                           {/* Your answer vs ideal */}
@@ -1165,8 +1295,8 @@ export default function Home() {
                               <p style={{ fontSize: 11, color: "#36405F", lineHeight: 1.6, margin: 0 }}>{item.answer || "—"}</p>
                             </div>
                             {item?.evaluation?.ideal_answer && (
-                              <div style={{ background: "rgba(100,255,150,0.04)", border: "1px solid rgba(100,255,150,0.12)", borderRadius: 10, padding: "12px 14px" }}>
-                                <p style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "rgba(100,255,150,0.5)", marginBottom: 6 }}>Ideal Answer</p>
+                              <div style={{ background: "#F7F4EE", border: "1px solid #E6E1D6", borderRadius: 10, padding: "12px 14px" }}>
+                                <p style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#9A4507", marginBottom: 6 }}>Ideal Answer</p>
                                 <p style={{ fontSize: 11, color: "#36405F", lineHeight: 1.6, margin: 0 }}>{item.evaluation.ideal_answer}</p>
                               </div>
                             )}
@@ -1174,7 +1304,7 @@ export default function Home() {
 
                           {/* Tip */}
                           {item?.evaluation?.suggestions && (
-                            <p style={{ margin: 0, fontSize: 11, color: "rgba(255,200,80,0.7)", fontStyle: "italic", borderLeft: "2px solid rgba(255,200,80,0.2)", paddingLeft: 10 }}>
+                            <p style={{ margin: 0, fontSize: 11, color: "#9A4507", fontStyle: "italic", borderLeft: "2px solid #E7C49A", paddingLeft: 10 }}>
                               {item.evaluation.suggestions}
                             </p>
                           )}
@@ -1211,6 +1341,10 @@ export default function Home() {
                 </p>
 
                 {/* Stats row */}
+                <div style={{ marginBottom: 28 }}>
+                  <ScoreChart scores={scores} />
+                </div>
+
                 <div className="dashboard-stats">
                   {[
                     ["Avg Score", `${avgScore}/10`],

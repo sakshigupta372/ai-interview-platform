@@ -3,7 +3,7 @@ const router = express.Router();
 const multer = require("multer");
 const { extractPdfText } = require("../services/pdfText");
 const { extractResumeContext } = require("../ai/resumeParser");
-const { getUserKey, platformKeyAvailable } = require("../ai/llm");
+const { platformKeyAvailable } = require("../ai/llm");
 const { requireAuth } = require("../middleware/auth");
 const userService = require("../services/user");
 
@@ -26,19 +26,17 @@ router.post("/parse", requireAuth, (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
-    // Without their own key, users may read a resume on the platform key only
-    // while they still have free interviews to spend it on.
-    const ownKey = getUserKey(req.body.userApiKey);
-    if (!ownKey) {
-      const quota = platformKeyAvailable() ? await userService.getQuota(req.auth.userId) : null;
-      if (!quota || quota.remaining <= 0) {
-        return res.status(400).json({ error: "Add your Gemini API key to read your resume." });
-      }
+    if (!platformKeyAvailable()) {
+      return res.status(503).json({ error: "AI is not configured on the server." });
+    }
+    const quota = await userService.getQuota(req.auth.userId);
+    if (quota.remaining <= 0) {
+      return res.status(402).json({ error: `You've used your ${quota.limit} free interviews.` });
     }
 
     const text = await extractPdfText(req.file.buffer);
     if (!text) return res.status(422).json({ error: "Could not read any text from this PDF." });
-    const context = await extractResumeContext(text, ownKey);
+    const context = await extractResumeContext(text, null);
     res.json({ context });
   } catch (err) {
     console.error("Resume route error:", err.message);

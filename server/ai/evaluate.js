@@ -71,8 +71,9 @@ Return ONLY valid JSON. No markdown, no extra text.
 
     } catch (error) {
       const isRateLimit = error?.status === 429 || error?.message?.includes("429") || error?.message?.includes("quota");
+      const badJson = error instanceof SyntaxError;
 
-      if (isRateLimit && attempt < 3) {
+      if ((isRateLimit || badJson) && attempt < 3) {
         const waitTime = attempt * 8000; // 8s, then 16s
         console.warn(`⚠️  Gemini rate limit hit. Retrying in ${waitTime / 1000}s... (attempt ${attempt}/3)`);
         await sleep(waitTime);

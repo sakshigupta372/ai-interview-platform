@@ -1,121 +1,101 @@
 "use client";
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X } from "lucide-react";
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, X } from "lucide-react";
+
+const KEY = "nexus_onboarded";
 
 const STEPS = [
-  {
-    emoji: "🧠",
-    title: "Welcome to NEXUS.AI",
-    body: "The most realistic AI interview simulator. Real questions, real-time evaluation, and honest feedback — so your actual interview feels easy.",
-  },
-  {
-    emoji: "🔑",
-    title: "You need one free API key",
-    body: "NEXUS.AI runs on Google Gemini. Your key is free (1,500 requests/day), takes 30 seconds to get, and never touches our servers.",
-    cta: { label: "Get your free Gemini key →", href: "https://aistudio.google.com/app/apikey" },
-  },
-  {
-    emoji: "🎯",
-    title: "Pick a role. Start firing.",
-    body: "Choose a company, interview type, and persona. The AI adapts difficulty in real-time based on every answer you give.",
-  },
+  { n: "1", title: "Sign in", body: "Your interviews, scores, and mentor plan stay on your account." },
+  { n: "2", title: "Pick a role", body: "Start a mock interview. The first three are free. You do not paste an API key." },
+  { n: "3", title: "Read the report", body: "Each answer is scored. Mentor turns the weak spots into a practice plan." },
 ];
 
 export default function OnboardingModal() {
-  const [show, setShow] = useState(false);
-  const [step, setStep] = useState(0);
+  const pathname = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!localStorage.getItem("nexus_onboarded")) {
-      // Small delay so the page renders first
-      setTimeout(() => setShow(true), 600);
-    }
-  }, []);
+    if (pathname !== "/") return;
+    try {
+      if (!localStorage.getItem(KEY)) setOpen(true);
+    } catch {}
+  }, [pathname]);
 
-  const dismiss = () => {
-    if (typeof window !== "undefined") localStorage.setItem("nexus_onboarded", "1");
-    setShow(false);
+  const close = () => {
+    try { localStorage.setItem(KEY, "1"); } catch {}
+    setOpen(false);
   };
+
+  const start = () => {
+    close();
+    router.push("/interview");
+  };
+
+  if (pathname !== "/") return null;
 
   return (
     <AnimatePresence>
-      {show && (
+      {open && (
         <motion.div
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={close}
           style={{
-            position: "fixed", inset: 0, background: "rgba(14,26,58,0.45)",
-            zIndex: 8000, display: "flex", alignItems: "center", justifyContent: "center", padding: 24,
-            backdropFilter: "blur(8px)",
+            position: "fixed",
+            inset: 0,
+            zIndex: 70,
+            display: "grid",
+            placeItems: "center",
+            padding: 20,
+            background: "rgba(28,23,19,0.45)",
           }}
-          onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
-
+        >
           <motion.div
-            initial={{ scale: 0.9, y: 24 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 360, damping: 30 }}
+            role="dialog"
+            aria-labelledby="onboard-title"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            onClick={(e) => e.stopPropagation()}
             style={{
-              background: "#FFFFFF", border: "1px solid #E3E5F1",
-              borderRadius: 24, padding: "44px 44px 36px", maxWidth: 440, width: "100%",
-              position: "relative", fontFamily: "var(--font-dm-sans), 'DM Sans', sans-serif",
-              boxShadow: "0 30px 60px -30px rgba(14,26,58,0.35)", color: "#0E1A3A",
-            }}>
-
-            {/* Close */}
-            <button onClick={dismiss} style={{ position: "absolute", top: 18, right: 18, background: "none", border: "none", cursor: "pointer", color: "#9AA0B8", padding: 4 }}>
-              <X size={16} />
-            </button>
-
-            {/* Progress bars */}
-            <div style={{ display: "flex", gap: 6, marginBottom: 36 }}>
-              {STEPS.map((_, i) => (
-                <motion.div key={i}
-                  animate={{ background: i <= step ? "#4A3DF0" : "#E6E8F3" }}
-                  transition={{ duration: 0.3 }}
-                  style={{ height: 2, flex: 1, borderRadius: 99 }} />
+              width: "min(440px, 100%)",
+              background: "#FBFAF7",
+              color: "#0E1A3A",
+              borderRadius: 22,
+              padding: "22px 22px 18px",
+              boxShadow: "0 30px 70px -28px rgba(28,23,19,0.55)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+              <div>
+                <p style={{ margin: 0, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: "#596079" }}>NEXUS.AI</p>
+                <h2 id="onboard-title" style={{ margin: "6px 0 0", fontSize: 24, letterSpacing: "-0.03em" }}>Practice, then see what to fix</h2>
+              </div>
+              <button type="button" aria-label="Close" onClick={close} style={{ border: "1px solid #E3E5F1", background: "#fff", borderRadius: 10, width: 32, height: 32, cursor: "pointer", color: "#36405F" }}>
+                <X size={15} />
+              </button>
+            </div>
+            <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
+              {STEPS.map((step) => (
+                <div key={step.n} style={{ display: "grid", gridTemplateColumns: "28px 1fr", gap: 10, alignItems: "start" }}>
+                  <span style={{ width: 28, height: 28, borderRadius: 99, background: "#ECEBFE", color: "#4A3DF0", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 13 }}>{step.n}</span>
+                  <div>
+                    <p style={{ margin: 0, fontWeight: 700, fontSize: 14 }}>{step.title}</p>
+                    <p style={{ margin: "2px 0 0", fontSize: 13, lineHeight: 1.45, color: "#36405F" }}>{step.body}</p>
+                  </div>
+                </div>
               ))}
             </div>
-
-            {/* Step content */}
-            <AnimatePresence mode="wait">
-              <motion.div key={step}
-                initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -18 }}
-                transition={{ duration: 0.22 }}>
-                <div style={{ fontSize: 44, marginBottom: 20, lineHeight: 1 }}>{STEPS[step].emoji}</div>
-                <h2 style={{ fontSize: 22, fontWeight: 800, color: "#0E1A3A", margin: "0 0 12px", letterSpacing: "-0.02em", fontFamily: "var(--font-manrope), Manrope, sans-serif" }}>
-                  {STEPS[step].title}
-                </h2>
-                <p style={{ fontSize: 14, color: "#596079", lineHeight: 1.65, margin: 0 }}>
-                  {STEPS[step].body}
-                </p>
-                {STEPS[step].cta && (
-                  <a href={STEPS[step].cta.href} target="_blank" rel="noreferrer"
-                    style={{ display: "inline-block", marginTop: 14, fontSize: 12, color: "#4A3DF0", textDecoration: "underline" }}>
-                    {STEPS[step].cta.label}
-                  </a>
-                )}
-              </motion.div>
-            </AnimatePresence>
-
-            {/* Footer */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 40 }}>
-              <button onClick={dismiss}
-                style={{ fontSize: 11, color: "#9AA0B8", background: "none", border: "none", cursor: "pointer", letterSpacing: "0.04em" }}>
-                Skip
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
+              <button type="button" onClick={close} style={{ border: "none", background: "transparent", color: "#596079", fontWeight: 600, padding: "10px 12px", cursor: "pointer" }}>Skip</button>
+              <button type="button" onClick={start} style={{ border: "none", background: "#4A3DF0", color: "#fff", fontWeight: 700, borderRadius: 12, padding: "10px 16px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8 }}>
+                Start interview <ArrowRight size={15} />
               </button>
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                {step > 0 && (
-                  <button onClick={() => setStep(p => p - 1)}
-                    style={{ padding: "10px 18px", borderRadius: 10, background: "transparent", color: "#0E1A3A", border: "1px solid #D7D9E6", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
-                    ← Back
-                  </button>
-                )}
-                <button
-                  onClick={() => step < STEPS.length - 1 ? setStep(p => p + 1) : dismiss()}
-                  style={{ padding: "10px 22px", borderRadius: 10, background: "#4A3DF0", color: "#fff", border: "none", fontWeight: 700, fontSize: 12, cursor: "pointer", boxShadow: "0 8px 20px -10px rgba(74,61,240,0.7)" }}>
-                  {step < STEPS.length - 1 ? "Next →" : "Let's go →"}
-                </button>
-              </div>
             </div>
           </motion.div>
         </motion.div>

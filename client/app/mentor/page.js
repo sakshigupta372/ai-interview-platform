@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
 import { useAuth, UserButton } from "@clerk/nextjs";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft, BrainCircuit, Target, TrendingUp, BookOpen,
   FolderGit2, Sparkles, Loader2, AlertCircle, Activity, Download,
@@ -12,36 +12,17 @@ import {
 } from "lucide-react";
 
 import { getApiBase } from "@/lib/api";
-import { loadGeminiKey } from "@/lib/brand";
 import { toast } from "@/lib/toast";
+import { useTheme } from "@/lib/theme";
+import ScoreChart from "@/components/ScoreChart";
 
-// ─── Cream theme tokens (match the interview room) ───────────────────────────
-const INK = "#0E1A3A";
-const INK2 = "#36405F";
-const MUTED = "#596079";
-const LINE = "#E3E5F1";
-const BG = "#FBFAF7";
-const PAPER = "#FFFFFF";
-const ACCENT = "#4A3DF0";
-const ACCENT_BG = "#ECEBFE";
-const ACCENT_LINE = "#DCE0FA";
-const WARN = "#B4690E";
-const BAD = "#C62A2F";
-
-const panel = {
-  background: PAPER,
-  border: `1px solid ${LINE}`,
-  borderRadius: 20,
-  boxShadow: "0 1px 2px rgba(14,26,58,.04), 0 18px 40px -22px rgba(14,26,58,.28)",
-};
-
-const label = {
-  fontSize: 10,
-  fontWeight: 700,
-  letterSpacing: "0.1em",
-  textTransform: "uppercase",
-  color: MUTED,
-};
+function displayRole(raw) {
+  const text = String(raw || "").replace(/\s+/g, " ").trim();
+  const match = text.match(/for an? (.+?) position/i);
+  if (match?.[1]) return match[1].trim().slice(0, 80);
+  if (!text || text.length > 80) return "";
+  return text;
+}
 
 export default function MentorPage() {
   const { userId, isLoaded, getToken } = useAuth();
@@ -78,7 +59,8 @@ export default function MentorPage() {
       setStats(res.data.stats);
       setRoadmap(res.data.roadmap);
       setHasData(res.data.hasData);
-      if (res.data.stats?.roles?.[0]) setTargetRole(res.data.stats.roles[0]);
+      const role = displayRole(res.data.stats?.roles?.[0]);
+      if (role) setTargetRole(role);
     } catch (e) {
       setError("Could not load mentor profile. The API may be waking up — refresh in a moment.");
       console.error(e);
@@ -91,6 +73,32 @@ export default function MentorPage() {
     if (!isLoaded || !userId) return;
     fetchProfile();
   }, [userId, isLoaded]);
+
+  const theme = useTheme();
+  const INK = theme.ink;
+  const INK2 = theme.ink2;
+  const MUTED = theme.muted;
+  const LINE = theme.line;
+  const BG = theme.bg;
+  const PAPER = theme.paper;
+  const ACCENT = theme.accent;
+  const ACCENT_BG = theme.accentBg;
+  const ACCENT_LINE = theme.accentLine;
+  const WARN = theme.warn;
+  const BAD = theme.bad;
+  const panel = {
+    background: PAPER,
+    border: `1px solid ${LINE}`,
+    borderRadius: 20,
+    boxShadow: "0 1px 2px rgba(14,26,58,.04), 0 18px 40px -22px rgba(14,26,58,.28)",
+  };
+  const label = {
+    fontSize: 10,
+    fontWeight: 700,
+    letterSpacing: "0.1em",
+    textTransform: "uppercase",
+    color: MUTED,
+  };
 
   const downloadRoadmap = async () => {
     if (!roadmap) return;
@@ -153,18 +161,13 @@ export default function MentorPage() {
   };
 
   const generatePlan = async () => {
-    const userApiKey = loadGeminiKey();
-    if (!userApiKey) {
-      setError("Add your Gemini API key on the home page first (Connect Your AI screen).");
-      return;
-    }
     setGenerating(true);
     setError("");
     try {
       const token = await getToken();
       const res = await axios.post(
         `${getApiBase()}/mentor/generate`,
-        { userApiKey, targetRole: targetRole || undefined },
+        { targetRole: targetRole || undefined },
         { timeout: 90000, headers: { Authorization: `Bearer ${token}` } }
       );
       setStats(res.data.stats);
@@ -177,15 +180,13 @@ export default function MentorPage() {
   };
 
   const runCoach = async () => {
-    const userApiKey = loadGeminiKey();
-    if (!userApiKey) { toast.error("Add your Gemini API key on the home page first."); return; }
     setCoachLoading(true);
     setError("");
     try {
       const token = await getToken();
       const res = await axios.post(
         `${getApiBase()}/coach/analyze/${userId}`,
-        { userApiKey, targetRole: targetRole || undefined },
+        { targetRole: targetRole || undefined },
         { timeout: 60000, headers: { Authorization: `Bearer ${token}` } }
       );
       setCoachData(res.data);
@@ -215,7 +216,8 @@ export default function MentorPage() {
       });
       if (res.data.prep) {
         setPrep(res.data.prep);
-        if (res.data.prep.targetRole && !targetRole) setTargetRole(res.data.prep.targetRole);
+        const nextRole = displayRole(res.data.prep.targetRole);
+        if (nextRole && !targetRole) setTargetRole(nextRole);
         if (res.data.prep.language) setPrepLang(res.data.prep.language);
       }
     } catch {
@@ -232,8 +234,6 @@ export default function MentorPage() {
   }, [activeTab, prepLoaded, userId]);
 
   const generatePrep = async () => {
-    const userApiKey = loadGeminiKey();
-    if (!userApiKey) { toast.error("Add your Gemini API key on the home page first."); return; }
     if (!targetRole.trim()) { toast.error("Enter a target role first."); return; }
     setPrepGenerating(true);
     setError("");
@@ -241,7 +241,6 @@ export default function MentorPage() {
       const token = await getToken();
       const form = new FormData();
       form.append("targetRole", targetRole.trim());
-      form.append("userApiKey", userApiKey);
       form.append("language", prepLang);
       if (linkedinUrl.trim()) form.append("linkedinUrl", linkedinUrl.trim());
       if (prepResume) form.append("resume", prepResume);
@@ -284,13 +283,15 @@ export default function MentorPage() {
   const projects = roadmap?.recommended_projects || [];
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: INK, fontFamily: "Inter, sans-serif", paddingBottom: 60 }}>
-      <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 40px", borderBottom: `1px solid ${LINE}`, background: "rgba(251,250,247,0.85)", backdropFilter: "blur(20px)", position: "sticky", top: 0, zIndex: 50 }}>
+    <div style={{ minHeight: "100vh", background: theme.ink === "#0E1A3A" ? "radial-gradient(110% 80% at 50% 0%, #F4F1EA 0%, #E6E3DC 55%, #DDD9D1 100%)" : BG, color: INK, fontFamily: "var(--font-dm-sans), Inter, sans-serif", paddingBottom: 80 }}>
+      <div className="nx-grain" aria-hidden="true" />
+      <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 40px", borderBottom: `1px solid ${LINE}`, background: theme.nav, backdropFilter: "blur(20px)", position: "sticky", top: 0, zIndex: 50 }}>
         <button onClick={() => (window.location.href = "/")} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: INK2, background: PAPER, border: `1px solid ${LINE}`, borderRadius: 10, padding: "8px 16px", cursor: "pointer" }}>
           <ArrowLeft size={13} /> NEXUS.AI
         </button>
         <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
           <button onClick={() => (window.location.href = "/profile")} style={{ fontSize: 11, color: MUTED, fontFamily: "monospace", background: "none", border: "none", cursor: "pointer" }}>History →</button>
+          <button onClick={() => (window.location.href = "/admin")} style={{ fontSize: 11, color: MUTED, fontFamily: "monospace", background: "none", border: "none", cursor: "pointer" }}>Faculty</button>
           <UserButton />
         </div>
       </nav>
@@ -329,6 +330,14 @@ export default function MentorPage() {
           </div>
         )}
 
+        <AnimatePresence mode="wait">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        >
         {/* ══ COACH TAB ══════════════════════════════════════════════════════ */}
         {activeTab === "coach" && (
           <div>
@@ -541,21 +550,33 @@ export default function MentorPage() {
 
         {/* Stats row */}
         {stats && (
-          <div className="mentor-stats-grid" style={{ gap: 16, marginBottom: 32 }}>
+          <>
+          <div className="mentor-stats-grid" style={{ gap: 16, marginBottom: 16 }}>
             {[
               { icon: <Target size={18} />, label: "Sessions", value: stats.sessionCount },
               { icon: <TrendingUp size={18} />, label: "Avg Score", value: stats.avgScore ? `${stats.avgScore}/10` : "—" },
               { icon: <Sparkles size={18} />, label: "Weaknesses Tracked", value: stats.topWeaknesses?.length || 0 },
-            ].map(({ icon, label: lbl, value }) => (
-              <div key={lbl} style={{ ...panel, padding: "22px 24px", display: "flex", alignItems: "center", gap: 16 }}>
+            ].map(({ icon, label: lbl, value }, i) => (
+              <motion.div
+                key={lbl}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.08 * i, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ y: -4 }}
+                style={{ ...panel, padding: "22px 24px", display: "flex", alignItems: "center", gap: 16 }}
+              >
                 <div style={{ width: 44, height: 44, borderRadius: 12, background: ACCENT_BG, border: `1px solid ${ACCENT_LINE}`, display: "flex", alignItems: "center", justifyContent: "center", color: ACCENT }}>{icon}</div>
                 <div>
                   <p style={{ ...label, marginBottom: 4 }}>{lbl}</p>
                   <p style={{ fontSize: 24, fontWeight: 900, margin: 0, color: INK }}>{value}</p>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
+          <div style={{ marginTop: 16 }}>
+            <ScoreChart scores={stats.scoreTrail || []} />
+          </div>
+          </>
         )}
 
         {/* Generate CTA */}
@@ -690,19 +711,29 @@ export default function MentorPage() {
 
         {/* Raw weakness frequency */}
         {stats?.topWeaknesses?.length > 0 && (
-          <section style={{ marginTop: 40 }}>
-            <h2 style={{ ...label, marginBottom: 16 }}>Detected Weaknesses (from interviews)</h2>
-            <div style={{ ...panel, padding: "20px 24px" }}>
-              {stats.topWeaknesses.map((w, i) => (
-                <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: i < stats.topWeaknesses.length - 1 ? `1px solid ${LINE}` : "none" }}>
-                  <span style={{ fontSize: 12, color: INK2 }}>{w.text}</span>
-                  <span style={{ fontSize: 11, fontFamily: "monospace", color: MUTED }}>{w.count}×</span>
-                </div>
-              ))}
+          <section style={{ marginTop: 28 }}>
+            <h2 style={{ ...label, marginBottom: 16 }}>Detected weaknesses</h2>
+            <div style={{ ...panel, padding: "8px 22px 18px" }}>
+              {stats.topWeaknesses.map((w, i) => {
+                const max = stats.topWeaknesses[0].count || 1;
+                return (
+                  <div key={w.text} style={{ padding: "12px 0", borderBottom: i < stats.topWeaknesses.length - 1 ? `1px solid ${LINE}` : "none" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+                      <span style={{ fontSize: 13, color: INK, fontWeight: 600 }}>{w.text}</span>
+                      <span style={{ fontSize: 11, fontFamily: "ui-monospace, monospace", color: MUTED }}>{w.count}×</span>
+                    </div>
+                    <div style={{ height: 7, borderRadius: 99, background: "rgba(23,22,18,0.06)", overflow: "hidden" }}>
+                      <div className="nx-fill" style={{ width: `${Math.max(8, (w.count / max) * 100)}%`, height: "100%", borderRadius: 99, background: i === 0 ? "#FF5B37" : ACCENT, animationDelay: `${i * 0.08}s` }} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
       </> /* end roadmap tab */}
+        </motion.div>
+        </AnimatePresence>
 
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }

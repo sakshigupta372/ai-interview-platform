@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
 import { useAuth, UserButton } from "@clerk/nextjs";
-import { Rocket, Target, ArrowLeft, BarChart3, BrainCircuit, Activity, Database, ChevronDown, ChevronUp, MessageSquare, TrendingUp, Trash2 } from "lucide-react";
+import { Rocket, Target, ArrowLeft, BarChart3, BrainCircuit, Activity, Database, ChevronDown, ChevronUp, MessageSquare, Trash2 } from "lucide-react";
 import { getApiBase } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, CartesianGrid } from "recharts";
+import ScoreChart from "@/components/ScoreChart";
 
 // ─── Cream theme tokens (match the interview room) ───────────────────────────
 const INK = "#0E1A3A";
@@ -252,13 +252,6 @@ export default function Profile() {
   if (sessions.some(s => s.currentDifficulty === "Hard")) highestDiff = "Hard";
   else if (sessions.some(s => s.currentDifficulty === "Medium")) highestDiff = "Medium";
 
-  const scoreChartData = [...sessions].reverse().map((s, i) => ({
-    session: `S${i + 1}`,
-    score: s.history?.length
-      ? Number((s.history.reduce((a, h) => a + (h?.evaluation?.score || 0), 0) / s.history.length).toFixed(1))
-      : 0,
-  }));
-
   const weaknessMap = {};
   sessions.forEach(s => (s.globalWeaknesses || []).forEach(w => { weaknessMap[w] = (weaknessMap[w] || 0) + 1; }));
   const weaknessChartData = Object.entries(weaknessMap)
@@ -266,13 +259,15 @@ export default function Profile() {
     .map(([text, count]) => ({ text: text.length > 22 ? text.slice(0, 22) + "…" : text, count }));
 
   return (
-    <div style={{ minHeight: "100vh", background: BG, color: INK, fontFamily: "Inter, sans-serif", padding: "0 0 60px" }}>
+    <div style={{ minHeight: "100vh", background: "radial-gradient(110% 80% at 50% 0%, #F4F1EA 0%, #E6E3DC 55%, #DDD9D1 100%)", color: INK, fontFamily: "var(--font-dm-sans), Inter, sans-serif", padding: "0 0 80px" }}>
+      <div className="nx-grain" aria-hidden="true" />
       <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 40px", borderBottom: `1px solid ${LINE}`, background: "rgba(251,250,247,0.85)", backdropFilter: "blur(20px)", position: "sticky", top: 0, zIndex: 50 }}>
         <button onClick={() => window.location.href = "/"} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: INK2, background: PAPER, border: `1px solid ${LINE}`, borderRadius: 10, padding: "8px 16px", cursor: "pointer", letterSpacing: "0.06em", textTransform: "uppercase" }}>
           <ArrowLeft size={13} /> Back to NEXUS.AI
         </button>
         <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
           <button onClick={() => window.location.href = "/mentor"} style={{ fontSize: 11, color: MUTED, fontFamily: "monospace", background: "none", border: "none", cursor: "pointer" }}>Mentor →</button>
+          <button onClick={() => window.location.href = "/admin"} style={{ fontSize: 11, color: MUTED, fontFamily: "monospace", background: "none", border: "none", cursor: "pointer" }}>Faculty</button>
           <UserButton />
         </div>
       </nav>
@@ -301,58 +296,49 @@ export default function Profile() {
             { icon: <Target size={20} />, label: "Total Simulations", value: totalInterviews },
             { icon: <BarChart3 size={20} />, label: "Avg Score", value: avgScore },
             { icon: <BrainCircuit size={20} />, label: "Peak Difficulty", value: highestDiff },
-          ].map(({ icon, label, value }) => (
-            <div key={label} style={{ ...panel, padding: "24px 28px", display: "flex", alignItems: "center", gap: 20 }}>
+          ].map(({ icon, label, value }, i) => (
+            <motion.div
+              key={label}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.08 * i, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              whileHover={{ y: -4 }}
+              style={{ ...panel, padding: "24px 28px", display: "flex", alignItems: "center", gap: 20 }}
+            >
               <div style={{ width: 48, height: 48, borderRadius: 14, background: ACCENT_BG, border: `1px solid ${ACCENT_LINE}`, display: "flex", alignItems: "center", justifyContent: "center", color: ACCENT }}>{icon}</div>
               <div>
                 <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: MUTED, marginBottom: 4 }}>{label}</p>
                 <p style={{ fontSize: 28, fontWeight: 900, margin: 0, color: INK }}>{value}</p>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
 
         {/* Charts */}
-        {sessions.length > 1 && (
-          <div className="profile-chart-grid" style={{ gap: 16, marginBottom: 40 }}>
-            {/* Score Trend */}
-            <div style={{ ...panel, padding: "24px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 20 }}>
-                <TrendingUp size={14} color={ACCENT} />
-                <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: MUTED }}>Score Trend</span>
-              </div>
-              <ResponsiveContainer width="100%" height={160}>
-                <LineChart data={scoreChartData} margin={{ top: 4, right: 8, bottom: 4, left: -20 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#ECEBFE" />
-                  <XAxis dataKey="session" tick={{ fill: MUTED, fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <YAxis domain={[0, 10]} tick={{ fill: MUTED, fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: PAPER, border: `1px solid ${LINE}`, borderRadius: 8, fontSize: 11, color: INK }} labelStyle={{ color: MUTED }} itemStyle={{ color: INK }} />
-                  <Line type="monotone" dataKey="score" stroke={ACCENT} strokeWidth={2} dot={{ fill: ACCENT, r: 3 }} activeDot={{ r: 5 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+        {allScores.length > 0 && (
+          <div style={{ marginBottom: 28 }}>
+            <ScoreChart scores={allScores} />
+          </div>
+        )}
 
-            {/* Weakness Frequency */}
-            <div style={{ ...panel, padding: "24px" }}>
+        {sessions.length > 0 && weaknessChartData.length > 0 && (
+          <div style={{ ...panel, padding: "22px 24px", marginBottom: 40 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 20 }}>
                 <BarChart3 size={14} color={ACCENT} />
                 <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: MUTED }}>Top Weaknesses</span>
               </div>
-              {weaknessChartData.length === 0
-                ? <p style={{ fontSize: 12, color: "#9AA0B8", fontStyle: "italic", textAlign: "center", paddingTop: 40 }}>No weaknesses recorded yet</p>
-                : (
-                  <ResponsiveContainer width="100%" height={160}>
-                    <BarChart data={weaknessChartData} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 4 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#ECEBFE" horizontal={false} />
-                      <XAxis type="number" tick={{ fill: MUTED, fontSize: 10 }} axisLine={false} tickLine={false} />
-                      <YAxis type="category" dataKey="text" tick={{ fill: INK2, fontSize: 9 }} axisLine={false} tickLine={false} width={90} />
-                      <Tooltip contentStyle={{ background: PAPER, border: `1px solid ${LINE}`, borderRadius: 8, fontSize: 11, color: INK }} itemStyle={{ color: INK }} />
-                      <Bar dataKey="count" fill={ACCENT} radius={[0, 4, 4, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
+              {weaknessChartData.map((w, i) => (
+                <div key={w.text} style={{ padding: "10px 0" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                    <span style={{ fontSize: 13, color: INK, fontWeight: 600 }}>{w.text}</span>
+                    <span style={{ fontSize: 11, color: MUTED, fontFamily: "ui-monospace, monospace" }}>{w.count}×</span>
+                  </div>
+                  <div style={{ height: 7, borderRadius: 99, background: "rgba(23,22,18,0.06)", overflow: "hidden" }}>
+                    <div className="nx-fill" style={{ width: `${Math.max(8, (w.count / weaknessChartData[0].count) * 100)}%`, height: "100%", borderRadius: 99, background: i === 0 ? "#FF5B37" : ACCENT, animationDelay: `${i * 0.07}s` }} />
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
         )}
 
         <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: MUTED, borderBottom: `1px solid ${LINE}`, paddingBottom: 12, marginBottom: 24 }}>

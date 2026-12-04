@@ -4,7 +4,7 @@ const router = express.Router();
 const mentorService = require("../services/mentor");
 const { generateCareerPlan } = require("../ai/mentor");
 const { requireAuth } = require("../middleware/auth");
-const { getUserKey } = require("../ai/llm");
+const { platformKeyAvailable } = require("../ai/llm");
 
 // GET profile: aggregated stats + latest cached roadmap
 router.get("/:clerkId", requireAuth, async (req, res) => {
@@ -28,9 +28,9 @@ router.get("/:clerkId", requireAuth, async (req, res) => {
 router.post("/generate", requireAuth, async (req, res) => {
   try {
     const clerkId = req.auth.userId;
-    const { userApiKey, targetRole } = req.body;
-    if (!getUserKey(userApiKey)) {
-      return res.status(400).json({ error: "Add your own Gemini API key to generate a career plan." });
+    const { targetRole } = req.body;
+    if (!platformKeyAvailable()) {
+      return res.status(503).json({ error: "AI is not configured on the server." });
     }
 
     const { stats } = await mentorService.getMentorProfile(clerkId);
@@ -40,8 +40,8 @@ router.post("/generate", requireAuth, async (req, res) => {
       });
     }
 
-    const role = targetRole || stats.roles[0] || "Software Engineer";
-    const analysis = await generateCareerPlan(stats, role, userApiKey);
+    const role = mentorService.shortRole(targetRole) || stats.roles[0] || "Software Engineer";
+    const analysis = await generateCareerPlan(stats, role, null);
     const roadmap = await mentorService.saveRoadmap(clerkId, role, stats, analysis);
 
     res.json({ stats, roadmap, analysis });

@@ -1,12 +1,13 @@
 const { v4: uuidv4 } = require("uuid");
 const SessionModel = require("../models/session.model");
 
-async function createSession(role, clerkId = null, { usesPlatformKey = false } = {}) {
+async function createSession(role, clerkId = null, { usesPlatformKey = false, jobDescription = "" } = {}) {
   const sessionId = uuidv4();
   const session = new SessionModel({
     sessionId,
     clerkId,
     role,
+    jobDescription: String(jobDescription || "").slice(0, 4000),
     usesPlatformKey,
     history: [],
     status: "active",
@@ -44,6 +45,10 @@ async function updateSessionData(sessionId, historyItem, evaluation) {
   );
 }
 
+async function markUsesPlatformKey(sessionId) {
+  return await SessionModel.updateOne({ sessionId }, { usesPlatformKey: true });
+}
+
 async function updateCurrentQuestion(sessionId, currentQuestion) {
   return await SessionModel.findOneAndUpdate(
     { sessionId },
@@ -68,4 +73,4 @@ async function deleteSession(sessionId) {
   return await SessionModel.findOneAndDelete({ sessionId });
 }
 
-module.exports = { createSession, getSession, updateSessionData, updateCurrentQuestion, endSession, getSessionsByUser, deleteSession };
+module.exports = { createSession, getSession, updateSessionData, updateCurrentQuestion, markUsesPlatformKey, endSession, getSessionsByUser, deleteSession };

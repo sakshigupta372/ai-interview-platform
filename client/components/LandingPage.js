@@ -254,11 +254,11 @@ const FAQS = [
   ["How is NEXUS.AI different from ChatGPT?", "ChatGPT will answer if you paste a question. NEXUS.AI runs a structured interview: a chosen round, company tone, a timer, scored feedback, and an optional coding editor. You practise the loop you will face, not a chat."],
   ["Which interview rounds can I practise?", "Technical (DSA and debugging), HR and culture (behavioural / STAR), system design, and a coding round with hidden tests. You pick the round on this page and the Agentic Engine opens with that type selected."],
   ["Does it use my resume?", "Yes. Upload your resume as a PDF on the setup screen and the interviewer tailors questions to your actual projects and experience — and can probe the claims on it, the way a real panel does, instead of asking only generic questions."],
-  ["Do I need a Gemini API key?", "Yes. NEXUS.AI uses your own Gemini key in the browser. It is not stored on our servers. You can create a free key in Google AI Studio and paste it once per session."],
-  ["Is NEXUS.AI free?", "The product is free to use with your own Gemini API key. Optional voice keys (ElevenLabs, Deepgram) are not required — the browser can handle speech if you skip them."],
+  ["Do I need a Gemini API key?", "No. Sign in and start. New accounts get a few free interviews, with no key to paste."],
+  ["Is NEXUS.AI free?", "New accounts get free interviews. Optional voice keys (ElevenLabs, Deepgram) are not required — the browser can handle speech if you skip them."],
   ["Can colleges use this for placements?", "Yes. Placement cells can point students at the same practice flow — mock interviews, scores, and a mentor — as a lab before company drives. Faculty-facing cohort tools are on the roadmap; students can start today."],
   ["Does it work for DSA and system design?", "Yes. Technical rounds cover data structures, algorithms, and debugging with follow-ups. System design rounds ask you to reason about scale, APIs, and trade-offs out loud."],
-  ["Is my API key stored on your servers?", "No. The Gemini key stays in your browser session. We do not log it on the backend."],
+  ["Is my interview stored?", "Your answers are saved to your account so you can review them in History. You never paste an API key."],
 ];
 
 const jsonLd = {
@@ -404,7 +404,7 @@ function Mark({ kind, text }) {
   );
 }
 
-export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onChangeKey }) {
+export default function LandingPage({ onStart, userId, isLoaded, resumeOffer, onResume, onDiscardResume }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [dashTab, setDashTab] = useState("simulation");
@@ -420,6 +420,7 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
 
   return (
     <div className="nx" ref={rootRef} style={{ "--indigo": "#4A3DF0" }}>
+      <div className="nx-grain" aria-hidden="true" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <div className="scroll-progress" aria-hidden="true" />
       <header className="nav">
@@ -435,7 +436,7 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
           </nav>
           <div className="nav-cta">
             {isLoaded && !userId && (
-              <SignInButton mode="modal">
+              <SignInButton mode="redirect">
                 <button type="button" className="login">Log in</button>
               </SignInButton>
             )}
@@ -443,11 +444,6 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
               <div className="nav-user">
                 <button type="button" className="login hide-m" onClick={() => { window.location.href = "/mentor"; }}>Mentor</button>
                 <button type="button" className="login hide-m" onClick={() => { window.location.href = "/profile"; }}>History</button>
-                {userApiKey && onChangeKey && (
-                  <button type="button" className="login hide-m" onClick={onChangeKey} aria-label="Change API key" title="Change Gemini API Key">
-                    <Key size={14} />
-                  </button>
-                )}
                 <UserButton />
               </div>
             )}
@@ -465,7 +461,7 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
             <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
           ))}
           {isLoaded && !userId && (
-            <SignInButton mode="modal">
+            <SignInButton mode="redirect">
               <button type="button" onClick={() => setMenuOpen(false)}>Log in</button>
             </SignInButton>
           )}
@@ -494,13 +490,22 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
               </button>
               <a className="btn btn-g" href="#how">How it works</a>
             </div>
+            {resumeOffer && (
+              <div className="resume-banner in d3">
+                <p>You left an interview unfinished{resumeOffer.meta?.interviewType ? ` (${resumeOffer.meta.interviewType})` : ""}.</p>
+                <div>
+                  <button type="button" className="btn btn-p" onClick={onResume}>Continue</button>
+                  <button type="button" className="btn btn-g" onClick={onDiscardResume}>Start fresh</button>
+                </div>
+              </div>
+            )}
             <button type="button" className="demo-link in d3" onClick={() => setDemoOpen(true)}>
               <span className="tri" aria-hidden="true"><Play size={11} fill="currentColor" /></span>
               Watch a 30-second sample — no login
             </button>
             <ul className="hero-trust in d3" aria-label="Why it's free">
               <li><Sparkles size={13} /> Free forever</li>
-              <li><Key size={13} /> Your own Gemini key</li>
+              <li><Key size={13} /> No API key to paste</li>
               <li><span className="chk" aria-hidden="true">✓</span> No card, no credits</li>
             </ul>
             <ol className="hero-loop in d4" aria-label="How NEXUS.AI works">
@@ -576,7 +581,7 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
             <li><b>4</b><span>real rounds — technical, HR, system design, coding</span></li>
             <li><b>Every answer</b><span>scored, with what to keep and what to fix</span></li>
             <li><b>Remembers you</b><span>each session feeds the next drill</span></li>
-            <li><b>₹0</b><span>free with your own Gemini key — no paywall</span></li>
+            <li><b>₹0</b><span>free interviews for a new account — no paywall</span></li>
           </ul>
         </div>
       </section>
@@ -725,7 +730,7 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
             <div className="dash-glow" aria-hidden="true" />
             <p className="cta-k">Ready when you are</p>
             <h2 className="disp">Sit your first mock interview tonight.</h2>
-            <p className="lead" style={{ margin: "14px auto 0" }}>About 15 minutes, out loud, with scored feedback at the end. Free with your own Gemini key — no card, no credits.</p>
+            <p className="lead" style={{ margin: "14px auto 0" }}>About 15 minutes, out loud, with scored feedback at the end. Free interviews for a new account — no card, no API key.</p>
             <div className="ctas" style={{ justifyContent: "center" }}>
               <button type="button" className="btn btn-p" onClick={() => start()}>
                 Start free — no card needed
@@ -754,7 +759,7 @@ export default function LandingPage({ onStart, userId, isLoaded, userApiKey, onC
               <a href="#compare">Compare</a>
               <a href="#faq">FAQ</a>
               {isLoaded && !userId && (
-                <SignInButton mode="modal">
+                <SignInButton mode="redirect">
                   <button type="button" className="login">Log in</button>
                 </SignInButton>
               )}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Video, VideoOff, Mic, MicOff } from "lucide-react";
 import InterviewerAvatar from "@/components/InterviewerAvatar";
+import { loadCoach, sampleCoach } from "@/lib/cameraCoach";
 
 /**
  * Meet-style video-call panel for the interview room (Part 1).
@@ -20,6 +21,7 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
   const [cameraOn, setCameraOn] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
+  const [coach, setCoach] = useState(null);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -62,6 +64,27 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
 
   // Tear the camera down on unmount (interview ended / page left).
   useEffect(() => () => stopCamera(), [stopCamera]);
+
+  useEffect(() => {
+    if (!cameraOn) { setCoach(null); return; }
+    let stop = false;
+    let timer = 0;
+    const tick = async () => {
+      const video = videoRef.current;
+      if (stop || !video) return;
+      try {
+        const engine = await loadCoach();
+        if (stop) return;
+        const next = await sampleCoach(engine, video, performance.now());
+        if (!stop && next.ready) setCoach(next);
+      } catch {
+        if (!stop) setCoach({ eye: "Unavailable", posture: "Unavailable", eyeOk: false, postureOk: false, ready: true });
+      }
+    };
+    timer = window.setInterval(tick, 1400);
+    tick();
+    return () => { stop = true; window.clearInterval(timer); };
+  }, [cameraOn]);
 
   const tile = {
     position: "relative",
@@ -195,6 +218,12 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
             >
               {isListening ? <Mic size={14} /> : <MicOff size={14} />}
             </div>
+            {coach?.ready && (
+              <div style={{ position: "absolute", left: 8, top: 8, display: "flex", flexDirection: "column", gap: 4, maxWidth: "70%" }}>
+                <span style={{ ...badge, position: "static", background: coach.eyeOk ? "rgba(11,107,96,0.88)" : "rgba(154,69,7,0.9)" }}>Eyes · {coach.eye}</span>
+                <span style={{ ...badge, position: "static", background: coach.postureOk ? "rgba(11,107,96,0.88)" : "rgba(154,69,7,0.9)" }}>Posture · {coach.posture}</span>
+              </div>
+            )}
             {isListening && (
               <motion.div
                 animate={{ opacity: [0.9, 0.3, 0.9] }}

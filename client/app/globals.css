@@ -14,9 +14,25 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body { background: #000; color: var(--text); font-family: var(--font-inter), 'Inter', sans-serif; }
-html:has(.nx), body:has(.nx),
+html:has(.nx), body:has(.nx) { background: #FBFAF7; color: #0E1A3A; }
 html:has(.nx-setup), body:has(.nx-setup),
-html:has(.nx-room), body:has(.nx-room) { background: #FBFAF7; color: #0E1A3A; }
+html:has(.nx-room), body:has(.nx-room) { background: #E7E3DB; color: #171612; }
+
+html[data-theme="dark"], html[data-theme="dark"] body { background: #1C1713; color: #F3E9DC; }
+html[data-theme="dark"] .nx {
+  --ink: #F3E9DC;
+  --ink2: #D9CBB7;
+  --muted: #B7A898;
+  --line: rgba(243,233,220,0.16);
+  --line2: rgba(243,233,220,0.16);
+  --bg: #1C1713;
+  --paper: #2A231C;
+  --peri: #2A2622;
+  --peri2: rgba(168,176,255,0.28);
+  --indigo: #A8B0FF;
+  --indigo-d: #C9D0FF;
+  --indigo-t: rgba(168,176,255,0.16);
+}
 
 /* Glass surface */
 .glass {
