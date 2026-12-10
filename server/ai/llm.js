@@ -1,14 +1,9 @@
-const { GoogleGenAI } = require("@google/genai");
+// All text generation goes through Groq's OpenAI-compatible API.
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
-// Default AI instance using the platform's own env key (fallback)
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-// Returns an AI instance using the user's own key if provided, else falls back to platform key
+// Returns a client using the user's own key if provided, else the platform key
 function getAI(userApiKey) {
-  if (userApiKey && userApiKey.trim().length > 10) {
-    return new GoogleGenAI({ apiKey: userApiKey.trim() });
-  }
-  return ai;
+  return { apiKey: getUserKey(userApiKey) || process.env.GROQ_API_KEY?.trim() };
 }
 
 function getFirstName(resumeContext, candidateName) {
@@ -35,99 +30,122 @@ function extractResponseText(response) {
 
 // The caller's own key, or null. Routes decide separately whether a null may
 // fall back to the platform key (free-interview quota) — getAI() alone would
-// silently bill every request to GEMINI_API_KEY.
+// silently bill every request to GROQ_API_KEY.
 function getUserKey(userApiKey) {
   const key = typeof userApiKey === "string" ? userApiKey.trim() : "";
   return key.length > 10 ? key : null;
 }
 
 function platformKeyAvailable() {
-  const key = process.env.GEMINI_API_KEY?.trim();
+  const key = process.env.GROQ_API_KEY?.trim();
   return Boolean(key && key.length > 10);
 }
 
-// Order matters: try the models that have actually been serving reliably first.
-// Measured directly against production traffic: 2.5-flash responds in ~1s
-// consistently. The 3.x line is multiple seconds to 20-30s and wildly
-// inconsistent under load (3.8-flash routinely 503s), so they're kept as
-// fallbacks rather than the primary — we still try them so we pick up
-// improvements automatically once they stabilise.
-const GEMINI_MODELS = [
-  "gemini-2.5-flash",       // fastest + most reliable — primary
-  "gemini-3.1-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.6-flash",
-  "gemini-3.8-flash",       // newest but flaky (503s under load) — last resort
+// Order matters: best quality first, the rest are fallbacks for rate limits and
+// outages (each model has its own limit). `params` hides reasoning output.
+const GROQ_MODELS = [
+  { model: "openai/gpt-oss-120b", params: { reasoning_effort: "low", include_reasoning: false } },
+  { model: "openai/gpt-oss-20b", params: { reasoning_effort: "low", include_reasoning: false } },
+  { model: "qwen/qwen3.8-27b", params: { reasoning_effort: "none" } },
 ];
 
-function isBillingBlocked(error) {
-  const msg = error?.message || String(error);
-  return error?.status === 403
-    || /free tier is not available|PERMISSION_DENIED|set up billing/i.test(msg);
+function isAuthError(error) {
+  return error?.status === 401 || error?.status === 403;
 }
 
 function isNetworkError(error) {
   const msg = `${error?.message || ""} ${error?.cause?.message || ""} ${error?.cause?.code || ""}`;
-  return /fetch failed|Connect Timeout|UND_ERR|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/i.test(msg);
+  return /fetch failed|Connect Timeout|UND_ERR|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|aborted due to timeout/i.test(msg);
 }
 
-function isRetryableGeminiError(error) {
-  if (isBillingBlocked(error)) return false;
-  const msg = error?.message || String(error);
+// Worth trying the next model: limits, outages, retired models, bad JSON output.
+function isRetryableError(error) {
   const status = error?.status;
-  return status === 503
-    || status === 429
-    || status === 404
-    || /high demand|overloaded|try again later|RESOURCE_EXHAUSTED|NOT_FOUND|is not found|not supported/i.test(msg);
+  if (status === 404 || status === 413 || status === 429 || status >= 500) return true;
+  return status === 400 && /decommissioned|model_not_found|json_validate_failed|failed to (generate|validate) JSON/i.test(error.message);
 }
 
-async function generateContentWithFallback(client, contents, { stream = false } = {}) {
+async function requestCompletion(apiKey, { model, params }, prompt, { stream, json }) {
+  const response = await fetch(GROQ_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      stream,
+      ...(json && { response_format: { type: "json_object" } }),
+      ...params,
+    }),
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    const error = new Error(`Groq ${response.status}: ${detail.slice(0, 500)}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response;
+}
+
+// Turns Groq's server-sent events into { text } chunks.
+async function* readStream(body) {
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for await (const bytes of body) {
+    buffer += decoder.decode(bytes, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+      if (!data || data === "[DONE]") continue;
+      const event = JSON.parse(data);
+      if (event.error) throw new Error(`Groq stream: ${event.error.message}`);
+      const text = event.choices?.[0]?.delta?.content;
+      if (text) yield { text };
+    }
+  }
+}
+
+// Returns { text, model }, or an async iterable of { text } when streaming.
+async function generateContentWithFallback(client, prompt, { stream = false, json = false } = {}) {
   let lastError;
   let networkTries = 0;
-  for (const model of GEMINI_MODELS) {
+  for (const config of GROQ_MODELS) {
     try {
-      if (stream) {
-        return await client.models.generateContentStream({ model, contents });
-      }
-      return await client.models.generateContent({ model, contents });
+      const response = await requestCompletion(client.apiKey, config, prompt, { stream, json });
+      if (stream) return readStream(response.body);
+      const data = await response.json();
+      return { text: data.choices?.[0]?.message?.content || "", model: config.model };
     } catch (error) {
       lastError = error;
-      if (isBillingBlocked(error)) throw error;
       if (isNetworkError(error)) {
         networkTries += 1;
-        console.warn(`Gemini ${model} unreachable. ${networkTries < 2 ? "Retrying once…" : "Giving up."}`);
+        console.warn(`Groq ${config.model} unreachable. ${networkTries < 2 ? "Retrying once…" : "Giving up."}`);
         if (networkTries >= 2) throw error;
         continue;
       }
-      if (!isRetryableGeminiError(error)) throw error;
-      console.warn(`Gemini ${model} unavailable (${error.status || "error"}). Trying next model…`);
+      if (!isRetryableError(error)) throw error;
+      console.warn(`Groq ${config.model} unavailable (${error.status}). Trying next model…`);
     }
   }
   throw lastError;
 }
 
-function mapGeminiError(error) {
+function mapAIError(error) {
   const msg = error?.message || String(error);
-  if (isBillingBlocked(error)) {
-    return {
-      status: 403,
-      error: "Your Gemini key's Google project has no free tier. Turn on billing at aistudio.google.com/billing, or remove the key to use a free interview.",
-    };
+  if (isAuthError(error)) {
+    return { status: 401, error: "The AI key was rejected. Check GROQ_API_KEY (console.groq.com/keys)." };
   }
   if (isNetworkError(error)) {
-    return { status: 503, error: "Couldn't reach Gemini. Check your connection and try Start Simulation again." };
+    return { status: 503, error: "Couldn't reach the AI service. Check your connection and try Start Simulation again." };
   }
-  if (error?.status === 400 && /API key/i.test(msg)) {
-    return { status: 401, error: "Invalid Gemini API key. Get a fresh key at aistudio.google.com/apikey" };
+  if (error?.status === 429 || error?.status === 413 || /quota|rate limit/i.test(msg)) {
+    return { status: 429, error: "AI rate limit hit. Wait a minute and try again." };
   }
-  if (error?.status === 503 || /high demand|overloaded/i.test(msg)) {
-    return { status: 503, error: "Gemini is busy right now. Wait a few seconds and try Start Simulation again." };
+  if (error?.status >= 500) {
+    return { status: 503, error: "The AI service is busy right now. Wait a few seconds and try Start Simulation again." };
   }
-  if (error?.status === 429 || /quota|rate limit/i.test(msg)) {
-    return { status: 429, error: "Gemini rate limit hit. Wait a minute and try again." };
-  }
-  return { status: 500, error: "AI service error. Check your Gemini API key and try again." };
+  return { status: 500, error: "AI service error. Please try again." };
 }
 
 async function generateQuestion(role, userApiKey, resumeContext = null, isCodingRound = false, candidateName = null) {
@@ -170,7 +188,7 @@ Rules:
     const response = await generateContentWithFallback(client, prompt);
     const firstName = getFirstName(resumeContext, candidateName);
     const text = extractResponseText(response);
-    if (!text) throw new Error("Gemini returned an empty response");
+    if (!text) throw new Error("AI returned an empty response");
     return stripNamePlaceholders(text, firstName);
   } catch (error) {
     console.error("AI Error:", error);
@@ -226,8 +244,12 @@ HARD RULES — breaking any of these is failure:
 - NEVER say: "Great question!", "Excellent!", "Certainly!", "Of course!", "Absolutely!", "That's interesting!", "Sure thing!", "As an interviewer", "As an AI"
 - Do NOT use exclamation marks for praise
 - Do NOT introduce yourself formally — just start
-- ONE question, max 2 sentences
-- Output ONLY the question — nothing else`;
+- The candidate can see ONLY this message. There is no earlier chat, doc, link, screen share, or problem statement.
+- NEVER say a problem was "sent in the chat", "shared already", "on the screen", or "in the doc". Ask the real question here.
+- This is a spoken interview, NOT a coding round. Never give a coding problem or ask them to write code. Ask about concepts, experience, or how they would approach something.
+- Ask ONE question, max 2 sentences and under 40 words.
+- Plain text only, because it is read aloud: no markdown, headings, lists, code, or examples with input/output.
+- Output ONLY what the interviewer says`
 }
 
 async function* streamQuestionChunks(role, userApiKey, resumeContext = null, isCodingRound = false, candidateName = null, drillFocus = null, language = "English", jobDescription = "") {
@@ -246,14 +268,12 @@ module.exports = {
   streamQuestionChunks,
   buildQuestionPrompt,
   getLangInstruction,
-  ai,
   getAI,
   getFirstName,
   stripNamePlaceholders,
   extractResponseText,
   getUserKey,
   platformKeyAvailable,
-  isBillingBlocked,
-  mapGeminiError,
+  mapAIError,
   generateContentWithFallback,
 };

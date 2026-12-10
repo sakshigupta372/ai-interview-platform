@@ -1,76 +1,41 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Brain, Rocket, Loader2, ShieldAlert } from "lucide-react";
-import { SignInButton, UserButton } from "@clerk/nextjs";
+import { Loader2, X } from "lucide-react";
+import { SignInButton } from "@clerk/nextjs";
+import AppShell from "@/components/AppShell";
 import { ALL_COMPANIES } from "@/lib/companies";
-import { TONES } from "@/lib/persona";
+import { TONES, toneLabel } from "@/lib/persona";
 import { unlockSpeech, primeInterviewerVoice, warmupAcks } from "@/lib/tts";
-import "@/app/setup.css";
 
-const TYPES = ["Technical", "HR & Culture", "System Design", "Coding Round"];
+const TYPES = [
+  ["Technical", "Technical"],
+  ["HR & Culture", "HR and culture"],
+  ["System Design", "System design"],
+  ["Coding Round", "Coding"],
+];
 const TIMERS = [
   ["Practice Mode", "No timer"],
-  ["Pressure Mode", "2 min / Q"],
-  ["Rapid Fire", "30 sec / Q"],
+  ["Pressure Mode", "2 minutes"],
+  ["Rapid Fire", "30 seconds"],
 ];
+const LANGUAGES = ["English", "Hindi", "Hinglish"].map((l) => [l, l]);
 
-function ShapeGrid() {
-  const ref = useRef(null);
-  const mouse = useRef({ x: -999, y: -999 });
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext("2d");
-    const resize = () => { c.width = window.innerWidth; c.height = window.innerHeight; };
-    resize();
-    window.addEventListener("resize", resize);
-    const onMouse = (e) => { mouse.current = { x: e.clientX, y: e.clientY }; };
-    window.addEventListener("mousemove", onMouse);
-    let raf;
-    const draw = () => {
-      ctx.clearRect(0, 0, c.width, c.height);
-      const cell = 58, gap = 2;
-      const cols = Math.ceil(c.width / (cell + gap));
-      const rows = Math.ceil(c.height / (cell + gap));
-      for (let r = 0; r < rows; r++) {
-        for (let cl = 0; cl < cols; cl++) {
-          const cx = cl * (cell + gap) + cell / 2;
-          const cy = r * (cell + gap) + cell / 2;
-          const dx = mouse.current.x - cx, dy = mouse.current.y - cy;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          const inf = Math.max(0, 1 - dist / 140);
-          const a = 0.045 + inf * 0.22;
-          const s = (cell * 0.3) * (1 + inf * 0.5);
-          ctx.save(); ctx.translate(cx, cy);
-          ctx.globalAlpha = a;
-          ctx.fillStyle = "#4A3DF0";
-          const t = (r + cl) % 3;
-          if (t === 0) ctx.fillRect(-s / 2, -s / 2, s, s);
-          else if (t === 1) { ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, Math.PI * 2); ctx.fill(); }
-          else {
-            ctx.beginPath();
-            ctx.moveTo(0, -s / 2); ctx.lineTo(s / 2, 0); ctx.lineTo(0, s / 2); ctx.lineTo(-s / 2, 0);
-            ctx.closePath(); ctx.fill();
-          }
-          ctx.restore();
-        }
-      }
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("mousemove", onMouse);
-    };
-  }, []);
-  return <canvas ref={ref} style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", display: "block" }} />;
+function Choice({ label, options, value, onChange }) {
+  return (
+    <div className="ui-field">
+      <span className="ui-label">{label}</span>
+      <div className="ui-seg" role="group" aria-label={label}>
+        {options.map(([id, text]) => (
+          <button key={id} type="button" className={value === id ? "on" : ""} aria-pressed={value === id} onClick={() => onChange(id)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export default function SetupEngine({
-  stage,
-  onBack,
   onStart,
   isLoaded,
   userId,
@@ -91,203 +56,125 @@ export default function SetupEngine({
   const freeUsedUp = freeLeft === 0;
 
   const handleStart = () => {
-    if (isTyping) return;
-    if (!userId) return;
-    if (freeUsedUp) return;
-    if (!role.trim()) return;
+    if (isTyping || !userId || freeUsedUp || !role.trim()) return;
     unlockSpeech();
     primeInterviewerVoice(language);
     warmupAcks(language);
     onStart();
   };
 
+  const typeText = TYPES.find(([id]) => id === interviewType)?.[1] || interviewType;
+  const timerText = TIMERS.find(([id]) => id === timerMode)?.[1] || timerMode;
+
   return (
-    <div className="nx-setup">
-      <div className="nx-grain" aria-hidden="true" />
-      <ShapeGrid />
-      <header className="nx-setup-nav">
-        <button type="button" className="nx-setup-logo" onClick={onBack} aria-label="Back to home">
-          <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-            <rect x="1" y="1" width="28" height="28" rx="9" fill="#0E1A3A" />
-            <path d="M10 20.5V9.5l10 11V9.5" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="20" cy="9.5" r="2.6" fill="#4A3DF0" stroke="#fff" strokeWidth="1.2" />
-          </svg>
-          <span>NEXUS<b>.AI</b></span>
-        </button>
-        <div>
-          {isLoaded && !userId && (
-            <SignInButton mode="redirect">
-              <button type="button" className="nx-setup-signin">Log in</button>
-            </SignInButton>
-          )}
-          {isLoaded && userId && <UserButton />}
-        </div>
-      </header>
+    <AppShell active="practise">
+      <div>
+        <h1>New interview</h1>
+        <p className="ui-muted">Tell us the job, pick the round, and start.</p>
+      </div>
 
-      <main className="nx-setup-main">
-        <div className="nx-pipe" aria-label="Setup steps">
-          <div className="on"><span>1</span>Configure</div>
-          <i aria-hidden="true" />
-          <div><span>2</span>Simulate</div>
-          <i aria-hidden="true" />
-          <div><span>3</span>Debrief</div>
+      {drillMode && (
+        <div className="ui-card ui-between">
+          <div>
+            <span className="ui-tag amber">Drill mode</span>
+            <p style={{ marginTop: 8 }}>{drillMode.weakness}</p>
+          </div>
+          <button type="button" className="ui-btn ghost" onClick={() => setDrillMode(null)}>Clear drill</button>
         </div>
-          <div className="nx-engine">
-            <div className="nx-engine-icon"><Brain size={22} strokeWidth={1.7} /></div>
-            <h1>Agentic Engine</h1>
-            <p className="sub">Pick the round, company, and role — then start the simulation.</p>
+      )}
 
-            {drillMode && (
-              <div className="nx-drill">
-                <div>
-                  <p className="k">Drill mode</p>
-                  <p className="v">{drillMode.weakness}</p>
-                </div>
-                <button type="button" onClick={() => setDrillMode(null)} aria-label="Clear drill">✕</button>
+      <div className="ui-split">
+        <div className="ui-stack" style={{ gap: 16 }}>
+          <section className="ui-card ui-stack">
+            <h2>1. The job</h2>
+            <div className="ui-grid">
+              <div className="ui-field">
+                <label htmlFor="nx-role">Target role</label>
+                <input id="nx-role" className="ui-input" value={role} onChange={(e) => setRole(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleStart()} placeholder="e.g. Backend Developer" />
               </div>
-            )}
-
-            <div className="nx-langs" role="tablist" aria-label="Interview language">
-              {["English", "Hindi", "Hinglish"].map((lang) => (
-                <button
-                  key={lang}
-                  type="button"
-                  role="tab"
-                  className={language === lang ? "on" : ""}
-                  aria-selected={language === lang}
-                  onClick={() => setLanguage(lang)}
-                >
-                  {lang}
-                </button>
-              ))}
+              <div className="ui-field">
+                <label htmlFor="nx-company">Company</label>
+                <select id="nx-company" className="ui-input" value={company} onChange={(e) => setCompany(e.target.value)}>
+                  {ALL_COMPANIES.map((c) => (
+                    <option key={c.id} value={c.id}>{c.id === "Agnostic" ? "Any company" : c.name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
-
-            <div className="nx-types" role="tablist" aria-label="Interview type">
-              {TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  role="tab"
-                  className={interviewType === t ? "on" : ""}
-                  aria-selected={interviewType === t}
-                  onClick={() => setInterviewType(t)}
-                >
-                  {t === "Coding Round" ? "Coding" : t}
-                </button>
-              ))}
+            <div className="ui-field">
+              <label htmlFor="nx-jd">Job description (optional)</label>
+              <textarea id="nx-jd" className="ui-input" rows={3} value={jobDescription} onChange={(e) => setJobDescription(e.target.value)}
+                placeholder="Paste the posting and the questions will follow it" />
             </div>
-
-            <div className="nx-row">
-              <select className="nx-select" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Company">
-                {ALL_COMPANIES.map((c) => (
-                  <option key={c.id} value={c.id}>{c.id === "Agnostic" ? "Company" : c.name}</option>
-                ))}
-              </select>
-              <select className="nx-select" value={persona} onChange={(e) => setPersona(e.target.value)} aria-label="Tone">
-                {TONES.map((t) => (
-                  <option key={t.id} value={t.id}>{t.label}</option>
-                ))}
-              </select>
-              <select className="nx-select" value={timerMode} onChange={(e) => setTimerMode(e.target.value)} aria-label="Timer">
-                {TIMERS.map(([v]) => (
-                  <option key={v} value={v}>{v === "Pressure Mode" ? "Timer" : v === "Practice Mode" ? "Practice" : "Rapid Fire"}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="nx-resume">
-              <label className={resumeContext ? "nx-resume-pick on" : "nx-resume-pick"}>
-                <input
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  hidden
-                  onChange={(e) => { onResumeUpload?.(e.target.files?.[0]); e.target.value = ""; }}
-                />
-                {isParsingResume ? <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} />
-                  : <b aria-hidden="true">{resumeContext ? "✓" : "+"}</b>}
-                <span>
-                  {isParsingResume ? "Reading your resume..."
-                    : resumeContext ? `Resume loaded${resumeContext.recent_role ? ` - ${resumeContext.recent_role}` : ""}`
+            <div className="ui-row" style={{ flexWrap: "nowrap" }}>
+              <label className="ui-drop" style={{ flex: 1 }}>
+                <input type="file" accept="application/pdf,.pdf" hidden
+                  onChange={(e) => { onResumeUpload?.(e.target.files?.[0]); e.target.value = ""; }} />
+                <b>
+                  {isParsingResume ? <><Loader2 size={15} className="ui-spin" style={{ display: "inline", marginRight: 6 }} />Reading your resume…</>
+                    : resumeContext ? `Resume loaded${resumeContext.recent_role ? ` · ${resumeContext.recent_role}` : ""}`
                     : resumeFile ? resumeFile.name
-                    : "Upload resume PDF - questions tailored to you"}
-                </span>
+                    : "Upload your resume"}
+                </b>
+                <span className="ui-muted ui-small">PDF, up to 5 MB. Questions are tailored to it.</span>
               </label>
               {(resumeFile || resumeContext) && !isParsingResume && (
-                <button type="button" className="nx-resume-x" onClick={onResumeClear} aria-label="Remove resume">
-                  ✕
-                </button>
+                <button type="button" className="ui-btn ghost" onClick={onResumeClear} aria-label="Remove resume"><X size={16} /></button>
               )}
             </div>
+          </section>
 
-            <input
-              className="nx-input"
-              type="text"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleStart()}
-              placeholder="Enter job target e.g. Senior Frontend Dev"
-            />
+          <section className="ui-card ui-stack" style={{ gap: 18 }}>
+            <h2>2. The round</h2>
+            <Choice label="Type" options={TYPES} value={interviewType} onChange={setInterviewType} />
+            <Choice label="Interviewer style" options={TONES.map((t) => [t.id, t.label])} value={persona} onChange={setPersona} />
+            <Choice label="Time per question" options={TIMERS} value={timerMode} onChange={setTimerMode} />
+            <Choice label="Language" options={LANGUAGES} value={language} onChange={setLanguage} />
+          </section>
+        </div>
 
-            <textarea
-              className="nx-input"
-              value={jobDescription}
-              onChange={(e) => setJobDescription(e.target.value)}
-              placeholder="Paste the job description. Questions follow this posting."
-              rows={4}
-              style={{ resize: "vertical", minHeight: 88, textAlign: "left", lineHeight: 1.45 }}
-            />
+        <div className="ui-stack" style={{ gap: 16 }}>
+          <section className="ui-card ui-stack">
+            <h2>Your round</h2>
+            <div className="ui-muted">
+              <p>{role.trim() || "Add a target role"}</p>
+              <p>{typeText} · {toneLabel(persona)}</p>
+              <p>{timerText} · {language}</p>
+            </div>
 
-            {userId && (
-              <div style={{ width: "100%", textAlign: "left", marginBottom: 10 }}>
-                <button type="button" onClick={onSaveGoal} style={{ border: "1px solid #E3E5F1", background: "#fff", borderRadius: 10, padding: "7px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "#0E1A3A" }}>
-                  Save this application
-                </button>
-                {goals?.length > 0 && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-                    {goals.map((g) => (
-                      <div key={g._id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                        <button type="button" onClick={() => onUseGoal(g)} style={{ flex: 1, textAlign: "left", border: "1px solid #E6E1D6", background: "#F7F4EE", borderRadius: 10, padding: "8px 10px", cursor: "pointer", color: "#171612" }}>
-                          <b style={{ fontSize: 12 }}>{g.role}</b>
-                          <span style={{ display: "block", fontSize: 11, color: "#596079" }}>{g.company === "Agnostic" ? "Any company" : g.company}{g.jobDescription ? " · posting saved" : ""}</span>
-                        </button>
-                        <button type="button" aria-label="Delete application" onClick={() => onDeleteGoal(g._id)} style={{ border: "none", background: "transparent", color: "#9AA0B8", cursor: "pointer" }}>✕</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {startError && <p className="nx-engine-error" role="alert">{startError}</p>}
+            {startError && <p className="ui-alert" role="alert">{startError}</p>}
 
             {!isLoaded ? (
-              <button type="button" className="nx-start" disabled>Start Simulation</button>
+              <button type="button" className="ui-btn block" disabled>Start interview</button>
             ) : !userId ? (
-              <SignInButton mode="redirect">
-                <button type="button" className="nx-start"><ShieldAlert size={14} /> Sign in to start</button>
-              </SignInButton>
+              <SignInButton mode="redirect"><button type="button" className="ui-btn block">Log in to start</button></SignInButton>
             ) : (
-              <button
-                type="button"
-                className="nx-start"
-                onClick={handleStart}
-                disabled={isTyping || freeUsedUp || !role.trim()}
-              >
-                {isTyping ? <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> :
-                  freeUsedUp ? <>Free interviews used</> :
-                  drillMode ? <>Start drill <Rocket size={14} /></> :
-                  <>Start Simulation <Rocket size={14} /></>}
+              <button type="button" className="ui-btn block" onClick={handleStart} disabled={isTyping || freeUsedUp || !role.trim()}>
+                {isTyping ? <Loader2 size={18} className="ui-spin" /> : freeUsedUp ? "Free interviews used" : drillMode ? "Start drill" : "Start interview"}
               </button>
             )}
 
-            {isLoaded && userId && freeLeft > 0 && (
-              <p className="nx-engine-note">
-                {freeLeft} of {freeQuota.limit} free interviews left.
-              </p>
-            )}
-          </div>
-      </main>
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+            {userId && <button type="button" className="ui-btn ghost block" onClick={onSaveGoal}>Save this application</button>}
+          </section>
+
+          {userId && goals?.length > 0 && (
+            <section className="ui-card ui-stack">
+              <h2>Saved applications</h2>
+              {goals.map((g) => (
+                <div key={g._id} className="ui-row" style={{ flexWrap: "nowrap" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <b style={{ display: "block" }}>{g.role}</b>
+                    <span className="ui-muted ui-small">{g.company === "Agnostic" ? "Any company" : g.company}{g.jobDescription ? " · posting saved" : ""}</span>
+                  </div>
+                  <button type="button" className="ui-btn ghost" onClick={() => onUseGoal(g)}>Use</button>
+                  <button type="button" className="ui-btn ghost" style={{ padding: "0 10px" }} aria-label={`Delete ${g.role}`} onClick={() => onDeleteGoal(g._id)}><X size={16} /></button>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+      </div>
+    </AppShell>
   );
 }

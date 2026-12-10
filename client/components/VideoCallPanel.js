@@ -92,7 +92,7 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
     aspectRatio: "4 / 3",
     borderRadius: 12,
     overflow: "hidden",
-    border: "1px solid #E3E5F1",
+    border: "1px solid var(--u-line)",
   };
   const badge = {
     position: "absolute",
@@ -112,12 +112,12 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div className="ui-tiles">
       {/* AI interviewer tile */}
       <div
         style={{
           ...tile,
-          background: "radial-gradient(120% 120% at 50% 0%, #1A1F4A 0%, #0E1A3A 70%)",
+          background: "#1E2330",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -141,7 +141,7 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
       </div>
 
       {/* Self tile */}
-      <div style={{ ...tile, background: "#0E1A3A" }}>
+      <div style={{ ...tile, background: "#1E2330" }}>
         <video
           ref={videoRef}
           autoPlay
@@ -174,7 +174,7 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
                 display: "inline-flex", alignItems: "center", gap: 6,
                 padding: "7px 14px", borderRadius: 99,
                 border: "none", cursor: starting ? "default" : "pointer",
-                background: "#4A3DF0", color: "#fff",
+                background: "#2451D6", color: "#fff",
                 fontSize: 11, fontWeight: 700, fontFamily: "inherit",
                 opacity: starting ? 0.7 : 1,
               }}

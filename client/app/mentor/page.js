@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
-import { useAuth, UserButton } from "@clerk/nextjs";
+import { useAuth } from "@clerk/nextjs";
+import AppShell from "@/components/AppShell";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, BrainCircuit, Target, TrendingUp, BookOpen,
+  BrainCircuit, Target, TrendingUp, BookOpen,
   FolderGit2, Sparkles, Loader2, AlertCircle, Activity, Download,
   Brain, Zap, ListChecks, FileText, ChevronDown, Upload, MessageSquare,
 } from "lucide-react";
@@ -89,8 +90,7 @@ export default function MentorPage() {
   const panel = {
     background: PAPER,
     border: `1px solid ${LINE}`,
-    borderRadius: 20,
-    boxShadow: "0 1px 2px rgba(14,26,58,.04), 0 18px 40px -22px rgba(14,26,58,.28)",
+    borderRadius: 14,
   };
   const label = {
     fontSize: 10,
@@ -283,48 +283,28 @@ export default function MentorPage() {
   const projects = roadmap?.recommended_projects || [];
 
   return (
-    <div style={{ minHeight: "100vh", background: theme.ink === "#0E1A3A" ? "radial-gradient(110% 80% at 50% 0%, #F4F1EA 0%, #E6E3DC 55%, #DDD9D1 100%)" : BG, color: INK, fontFamily: "var(--font-dm-sans), Inter, sans-serif", paddingBottom: 80 }}>
-      <div className="nx-grain" aria-hidden="true" />
-      <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 40px", borderBottom: `1px solid ${LINE}`, background: theme.nav, backdropFilter: "blur(20px)", position: "sticky", top: 0, zIndex: 50 }}>
-        <button onClick={() => (window.location.href = "/")} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: INK2, background: PAPER, border: `1px solid ${LINE}`, borderRadius: 10, padding: "8px 16px", cursor: "pointer" }}>
-          <ArrowLeft size={13} /> NEXUS.AI
-        </button>
-        <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-          <button onClick={() => (window.location.href = "/profile")} style={{ fontSize: 11, color: MUTED, fontFamily: "monospace", background: "none", border: "none", cursor: "pointer" }}>History →</button>
-          <button onClick={() => (window.location.href = "/admin")} style={{ fontSize: 11, color: MUTED, fontFamily: "monospace", background: "none", border: "none", cursor: "pointer" }}>Faculty</button>
-          <UserButton />
+    <AppShell active="mentor">
+        <div>
+          <h1>Mentor</h1>
+          <p className="ui-muted">A plan built from your past interviews.</p>
         </div>
-      </nav>
 
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "48px 32px 0" }}>
-        {/* Header */}
-        <div style={{ marginBottom: 28 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-            <BrainCircuit size={24} color={ACCENT} />
-            <h1 style={{ fontSize: 28, fontWeight: 900, margin: 0, color: INK }}>Nexus Mentor</h1>
-            <span style={{ fontSize: 9, fontWeight: 700, padding: "4px 10px", borderRadius: 99, border: `1px solid ${ACCENT_LINE}`, background: ACCENT_BG, color: ACCENT, letterSpacing: "0.08em" }}>V4</span>
-          </div>
-          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 24px" }}>Weakness analysis · Learning roadmap · Recommended projects</p>
-
-          {/* Tabs */}
-          <div style={{ display: "flex", gap: 4, background: PAPER, border: `1px solid ${LINE}`, borderRadius: 12, padding: 4, width: "fit-content" }}>
-            {[
-              { id: "roadmap", icon: <BookOpen size={13} />, label: "Roadmap" },
-              { id: "coach",   icon: <Brain    size={13} />, label: "AI Coach" },
-              { id: "prep",    icon: <FileText size={13} />, label: "Interview Prep" },
-            ].map(t => (
-              <button key={t.id} onClick={() => setActiveTab(t.id)}
-                style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 18px", borderRadius: 9, border: "none", cursor: "pointer", fontWeight: 700, fontSize: 12, letterSpacing: "0.05em", transition: "all .2s",
-                  background: activeTab === t.id ? ACCENT : "none",
-                  color: activeTab === t.id ? "#fff" : MUTED }}>
-                {t.icon}{t.label}
-              </button>
-            ))}
-          </div>
+        <div className="ui-seg" role="tablist" aria-label="Mentor sections">
+          {[
+            { id: "roadmap", icon: <BookOpen size={15} />, label: "Roadmap" },
+            { id: "coach", icon: <Brain size={15} />, label: "AI coach" },
+            { id: "prep", icon: <FileText size={15} />, label: "Interview prep" },
+          ].map(t => (
+            <button key={t.id} type="button" role="tab" aria-selected={activeTab === t.id}
+              className={activeTab === t.id ? "on" : ""} onClick={() => setActiveTab(t.id)}
+              style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              {t.icon}{t.label}
+            </button>
+          ))}
         </div>
 
         {error && (
-          <div style={{ ...panel, padding: "14px 18px", marginBottom: 24, display: "flex", gap: 10, alignItems: "center", borderColor: "#F3C0C2", background: "#FDF3F3" }}>
+          <div style={{ ...panel, padding: "14px 18px", marginBottom: 24, display: "flex", gap: 10, alignItems: "center", borderColor: BAD, background: "var(--u-red-bg)" }}>
             <AlertCircle size={16} color={BAD} />
             <span style={{ fontSize: 13, color: BAD }}>{error}</span>
           </div>
@@ -722,8 +702,8 @@ export default function MentorPage() {
                       <span style={{ fontSize: 13, color: INK, fontWeight: 600 }}>{w.text}</span>
                       <span style={{ fontSize: 11, fontFamily: "ui-monospace, monospace", color: MUTED }}>{w.count}×</span>
                     </div>
-                    <div style={{ height: 7, borderRadius: 99, background: "rgba(23,22,18,0.06)", overflow: "hidden" }}>
-                      <div className="nx-fill" style={{ width: `${Math.max(8, (w.count / max) * 100)}%`, height: "100%", borderRadius: 99, background: i === 0 ? "#FF5B37" : ACCENT, animationDelay: `${i * 0.08}s` }} />
+                    <div style={{ height: 7, borderRadius: 99, background: LINE, overflow: "hidden" }}>
+                      <div className="nx-fill" style={{ width: `${Math.max(8, (w.count / max) * 100)}%`, height: "100%", borderRadius: 99, background: i === 0 ? BAD : ACCENT, animationDelay: `${i * 0.08}s` }} />
                     </div>
                   </div>
                 );
@@ -742,7 +722,6 @@ export default function MentorPage() {
           .mentor-stats-grid { grid-template-columns: 1fr; }
         }
       `}</style>
-      </div>
-    </div>
+    </AppShell>
   );
 }

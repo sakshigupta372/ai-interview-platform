@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 
-const { streamQuestionChunks, platformKeyAvailable, mapGeminiError } = require("../ai/llm");
+const { streamQuestionChunks, platformKeyAvailable, mapAIError } = require("../ai/llm");
 const { evaluateAnswer } = require("../ai/evaluate");
 const { generateFollowUp, streamFollowUpChunks } = require("../ai/followUp");
 const { synthesizeSpeech } = require("../ai/tts");
@@ -10,7 +10,7 @@ const userService = require("../services/user");
 const { requireAuth, loadOwnedSession } = require("../middleware/auth");
 const { rateLimit } = require("../middleware/rateLimit");
 
-// Stops one account from burning the platform Gemini key by restarting all day.
+// Stops one account from burning the platform AI key by restarting all day.
 const startLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 12,
@@ -18,7 +18,7 @@ const startLimiter = rateLimit({
 });
 
 const MAX_QUESTIONS = 5;
-const KEY_REQUIRED = "Gemini API key required.";
+const KEY_REQUIRED = "AI is not configured on the server.";
 
 // Returns the key to pass to the AI helpers (null = platform key), or undefined
 // when this session is not allowed to use the platform key.
@@ -113,7 +113,7 @@ router.post("/stream-start", requireAuth, startLimiter, async (req, res) => {
     if (session && !fullQuestion) {
       await sessionService.deleteSession(session.sessionId).catch(() => {});
     }
-    const mapped = mapGeminiError(error);
+    const mapped = mapAIError(error);
     sseWrite(res, { type: "error", error: mapped.error });
     res.end();
   }
@@ -155,7 +155,7 @@ router.post("/evaluate", requireAuth, async (req, res) => {
     });
   } catch (error) {
     console.error("evaluate error:", error);
-    const mapped = mapGeminiError(error);
+    const mapped = mapAIError(error);
     res.status(mapped.status).json({ error: mapped.error });
   }
 });
@@ -204,7 +204,7 @@ router.post("/stream-next", requireAuth, async (req, res) => {
     res.end();
   } catch (error) {
     console.error("stream-next error:", error);
-    const mapped = mapGeminiError(error);
+    const mapped = mapAIError(error);
     sseWrite(res, { type: "error", error: mapped.error });
     res.end();
   }
@@ -253,7 +253,7 @@ router.post("/answer", requireAuth, async (req, res) => {
     });
   } catch (error) {
     console.error("Error processing answer:", error);
-    const mapped = mapGeminiError(error);
+    const mapped = mapAIError(error);
     res.status(mapped.status).json({ error: mapped.error });
   }
 });

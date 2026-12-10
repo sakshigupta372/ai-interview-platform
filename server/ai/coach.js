@@ -27,7 +27,7 @@ async function runCoachAgent(sessions, targetRole, userApiKey) {
   const mostPracticedRole = Object.entries(roleFreq).sort((a, b) => b[1] - a[1])[0]?.[0];
   const role = targetRole || mostPracticedRole || "Software Engineer";
 
-  // Step 2 — Reason: call Gemini to synthesize patterns and generate targeted drill
+  // Step 2 — Reason: ask the model to synthesize patterns and generate targeted drill
   const client = getAI(userApiKey);
 
   const prompt = `You are an expert technical interview coach. Analyze this candidate's performance data and create a targeted coaching plan.
@@ -55,7 +55,7 @@ Respond with raw JSON only (no markdown fences):
   "encouragement": "One genuine sentence of motivation tailored to their progress"
 }`;
 
-  const res = await generateContentWithFallback(client, prompt);
+  const res = await generateContentWithFallback(client, prompt, { json: true });
   let text = typeof res.text === "function" ? res.text() : (res.text || "");
   text = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
 

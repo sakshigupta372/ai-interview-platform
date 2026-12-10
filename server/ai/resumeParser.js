@@ -20,7 +20,7 @@ Return ONLY a valid JSON object, no markdown, no extra text:
 
   try {
     const client = getAI(userApiKey);
-    const response = await generateContentWithFallback(client, prompt);
+    const response = await generateContentWithFallback(client, prompt, { json: true });
     let text = extractResponseText(response);
     const first = text.indexOf("{");
     const last = text.lastIndexOf("}");

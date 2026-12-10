@@ -5,7 +5,7 @@ const SessionSchema = new mongoose.Schema({
   clerkId: { type: String, default: null }, // Link to Clerk Auth
   role: { type: String, required: true },
   jobDescription: { type: String, default: "" },
-  usesPlatformKey: { type: Boolean, default: false }, // Free interview billed to the server's Gemini key
+  usesPlatformKey: { type: Boolean, default: false }, // Free interview billed to the server's AI key
   currentQuestion: { type: String },
   currentDifficulty: { type: String, default: "Medium" }, // Dynamic difficulty tracking
   globalStrengths: [{ type: String }],

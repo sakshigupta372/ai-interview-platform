@@ -1,10 +1,13 @@
 import { SignIn } from "@clerk/nextjs";
+import { Logo } from "@/components/AppShell";
+import "@/app/landing.css";
 
-export const metadata = { title: "Sign in" };
+export const metadata = { title: "Log in" };
 
 export default function SignInPage() {
   return (
-    <main className="nx-auth">
+    <main className="ui ui-auth">
+      <Logo />
       <SignIn fallbackRedirectUrl="/interview" signUpUrl="/sign-up" />
     </main>
   );

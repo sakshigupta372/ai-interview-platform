@@ -3,28 +3,28 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
-import { useAuth, UserButton } from "@clerk/nextjs";
-import { Rocket, Target, ArrowLeft, BarChart3, BrainCircuit, Activity, Database, ChevronDown, ChevronUp, MessageSquare, Trash2 } from "lucide-react";
+import { useAuth } from "@clerk/nextjs";
+import AppShell from "@/components/AppShell";
+import { Rocket, Target, BarChart3, BrainCircuit, Activity, Database, ChevronDown, ChevronUp, MessageSquare, Trash2 } from "lucide-react";
 import { getApiBase } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { motion, AnimatePresence } from "framer-motion";
 import ScoreChart from "@/components/ScoreChart";
 
-// ─── Cream theme tokens (match the interview room) ───────────────────────────
-const INK = "#0E1A3A";
-const INK2 = "#36405F";
-const MUTED = "#596079";
-const LINE = "#E3E5F1";
-const BG = "#FBFAF7";
-const PAPER = "#FFFFFF";
-const ACCENT = "#4A3DF0";
-const ACCENT_BG = "#ECEBFE";
-const ACCENT_LINE = "#DCE0FA";
-const GOOD = "#0B6B60";
-const WARN = "#B4690E";
-const BAD = "#C62A2F";
+const INK = "var(--u-ink)";
+const INK2 = "var(--u-ink2)";
+const MUTED = "var(--u-muted)";
+const LINE = "var(--u-line)";
+const BG = "var(--u-bg)";
+const PAPER = "var(--u-paper)";
+const ACCENT = "var(--u-blue)";
+const ACCENT_BG = "var(--u-soft)";
+const ACCENT_LINE = "var(--u-line2)";
+const GOOD = "var(--u-green)";
+const WARN = "var(--u-amber)";
+const BAD = "var(--u-red)";
 
-const panel = { background: PAPER, border: `1px solid ${LINE}`, borderRadius: 20, boxShadow: "0 1px 2px rgba(14,26,58,.04), 0 18px 40px -22px rgba(14,26,58,.28)" };
+const panel = { background: PAPER, border: `1px solid ${LINE}`, borderRadius: 14 };
 
 function scoreColor(score) {
   return score >= 7 ? GOOD : score >= 5 ? WARN : BAD;
@@ -74,7 +74,7 @@ function ChatTranscript({ session }) {
                   <ScoreChip score={entry.evaluation.score} />
                 </div>
                 {/* Score bar */}
-                <div style={{ width: "100%", height: 2, background: "#ECEBFE", borderRadius: 99, marginBottom: 10 }}>
+                <div style={{ width: "100%", height: 2, background: LINE, borderRadius: 99, marginBottom: 10 }}>
                   <div style={{ width: `${entry.evaluation.score * 10}%`, height: "100%", background: scoreColor(entry.evaluation.score), borderRadius: 99 }} />
                 </div>
                 {entry.evaluation.suggestions && (
@@ -128,9 +128,9 @@ function SessionCard({ session, index, onDelete }) {
           {session.currentDifficulty || "—"}
         </span>
         <button onClick={handleDelete} disabled={deleting} title="Delete session"
-          style={{ background: "none", border: "none", cursor: "pointer", color: "#9AA0B8", padding: 2, display: "flex", alignItems: "center" }}
+          style={{ background: "none", border: "none", cursor: "pointer", color: MUTED, padding: 2, display: "flex", alignItems: "center" }}
           onMouseEnter={e => e.currentTarget.style.color = BAD}
-          onMouseLeave={e => e.currentTarget.style.color = "#9AA0B8"}>
+          onMouseLeave={e => e.currentTarget.style.color = MUTED}>
           <Trash2 size={13} />
         </button>
       </div>
@@ -145,7 +145,7 @@ function SessionCard({ session, index, onDelete }) {
         <div>
           <p style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: MUTED, marginBottom: 6 }}>Weaknesses</p>
           {(session.globalWeaknesses || []).length === 0
-            ? <p style={{ fontSize: 11, color: "#9AA0B8", fontStyle: "italic" }}>None</p>
+            ? <p style={{ fontSize: 11, color: MUTED, fontStyle: "italic" }}>None</p>
             : (session.globalWeaknesses || []).slice(0, 2).map((w, idx) => (
               <p key={idx} style={{ fontSize: 11, color: INK2, margin: "0 0 3px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>— {w}</p>
             ))}
@@ -153,7 +153,7 @@ function SessionCard({ session, index, onDelete }) {
         <div>
           <p style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: MUTED, marginBottom: 6 }}>Strengths</p>
           {(session.globalStrengths || []).length === 0
-            ? <p style={{ fontSize: 11, color: "#9AA0B8", fontStyle: "italic" }}>None</p>
+            ? <p style={{ fontSize: 11, color: MUTED, fontStyle: "italic" }}>None</p>
             : (session.globalStrengths || []).slice(0, 2).map((s, idx) => (
               <p key={idx} style={{ fontSize: 11, color: INK2, margin: "0 0 3px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>+ {s}</p>
             ))}
@@ -259,39 +259,23 @@ export default function Profile() {
     .map(([text, count]) => ({ text: text.length > 22 ? text.slice(0, 22) + "…" : text, count }));
 
   return (
-    <div style={{ minHeight: "100vh", background: "radial-gradient(110% 80% at 50% 0%, #F4F1EA 0%, #E6E3DC 55%, #DDD9D1 100%)", color: INK, fontFamily: "var(--font-dm-sans), Inter, sans-serif", padding: "0 0 80px" }}>
-      <div className="nx-grain" aria-hidden="true" />
-      <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 40px", borderBottom: `1px solid ${LINE}`, background: "rgba(251,250,247,0.85)", backdropFilter: "blur(20px)", position: "sticky", top: 0, zIndex: 50 }}>
-        <button onClick={() => window.location.href = "/"} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600, color: INK2, background: PAPER, border: `1px solid ${LINE}`, borderRadius: 10, padding: "8px 16px", cursor: "pointer", letterSpacing: "0.06em", textTransform: "uppercase" }}>
-          <ArrowLeft size={13} /> Back to NEXUS.AI
-        </button>
-        <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-          <button onClick={() => window.location.href = "/mentor"} style={{ fontSize: 11, color: MUTED, fontFamily: "monospace", background: "none", border: "none", cursor: "pointer" }}>Mentor →</button>
-          <button onClick={() => window.location.href = "/admin"} style={{ fontSize: 11, color: MUTED, fontFamily: "monospace", background: "none", border: "none", cursor: "pointer" }}>Faculty</button>
-          <UserButton />
-        </div>
-      </nav>
-
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "48px 32px 0" }}>
-        {/* Header */}
-        <div style={{ marginBottom: 40 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-            <Database size={22} color={ACCENT} />
-            <h1 style={{ fontSize: 28, fontWeight: 900, margin: 0, letterSpacing: "-0.02em", color: INK }}>Interview History</h1>
+    <AppShell active="history">
+        <div className="ui-between">
+          <div>
+            <h1>Your history</h1>
+            <p className="ui-muted">Every interview you have taken. Open one to read the full conversation.</p>
           </div>
-          <p style={{ fontSize: 12, color: MUTED, fontFamily: "monospace" }}>
-            All sessions saved · click any card to read the full chat
-          </p>
+          <Link href="/interview" className="ui-btn">New interview</Link>
         </div>
 
         {loadError && (
-          <div style={{ ...panel, padding: "14px 18px", marginBottom: 24, borderColor: "#F3C0C2", background: "#FDF3F3" }}>
+          <div style={{ ...panel, padding: "14px 18px", marginBottom: 24, borderColor: BAD, background: "var(--u-red-bg)" }}>
             <span style={{ fontSize: 13, color: BAD }}>{loadError}</span>
           </div>
         )}
 
         {/* Stats */}
-        <div className="profile-stats-grid" style={{ gap: 16, marginBottom: 40 }}>
+        <div className="profile-stats-grid" style={{ gap: 16, marginBottom: 0 }}>
           {[
             { icon: <Target size={20} />, label: "Total Simulations", value: totalInterviews },
             { icon: <BarChart3 size={20} />, label: "Avg Score", value: avgScore },
@@ -333,8 +317,8 @@ export default function Profile() {
                     <span style={{ fontSize: 13, color: INK, fontWeight: 600 }}>{w.text}</span>
                     <span style={{ fontSize: 11, color: MUTED, fontFamily: "ui-monospace, monospace" }}>{w.count}×</span>
                   </div>
-                  <div style={{ height: 7, borderRadius: 99, background: "rgba(23,22,18,0.06)", overflow: "hidden" }}>
-                    <div className="nx-fill" style={{ width: `${Math.max(8, (w.count / weaknessChartData[0].count) * 100)}%`, height: "100%", borderRadius: 99, background: i === 0 ? "#FF5B37" : ACCENT, animationDelay: `${i * 0.07}s` }} />
+                  <div style={{ height: 7, borderRadius: 99, background: LINE, overflow: "hidden" }}>
+                    <div className="nx-fill" style={{ width: `${Math.max(8, (w.count / weaknessChartData[0].count) * 100)}%`, height: "100%", borderRadius: 99, background: i === 0 ? BAD : ACCENT, animationDelay: `${i * 0.07}s` }} />
                   </div>
                 </div>
               ))}
@@ -352,21 +336,16 @@ export default function Profile() {
             <button onClick={() => window.location.href = "/"} style={{ marginTop: 20, padding: "10px 24px", borderRadius: 10, background: ACCENT, color: "#fff", border: "none", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Start an interview</button>
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(340px, 100%), 1fr))", gap: 16 }}>
             {sessions.map((session, i) => (
               <SessionCard key={session.sessionId || i} session={session} index={i} onDelete={handleDelete} />
             ))}
           </div>
         )}
-      </div>
       <style>{`
         .profile-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
-        .profile-chart-grid { display: grid; grid-template-columns: 1fr 1fr; }
-        @media (max-width: 700px) {
-          .profile-stats-grid { grid-template-columns: 1fr; }
-          .profile-chart-grid { grid-template-columns: 1fr; }
-        }
+        @media (max-width: 700px) { .profile-stats-grid { grid-template-columns: 1fr; } }
       `}</style>
-    </div>
+    </AppShell>
   );
 }

@@ -1,14 +1,12 @@
-import { Inter, Manrope, DM_Sans, JetBrains_Mono } from "next/font/google";
+import { Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./motion.css";
+import "./ui.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import ToastContainer from "@/components/Toast";
 import OnboardingModal from "@/components/OnboardingModal";
-import ThemeToggle from "@/components/ThemeToggle";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", weight: ["500", "600", "700", "800"] });
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
+const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-ui" });
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", weight: ["400", "500"] });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
@@ -49,8 +47,8 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/">
-      <html lang="en" className={`${inter.variable} ${manrope.variable} ${dmSans.variable} ${jetbrains.variable} h-full antialiased`}>
+    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" afterSignOutUrl="/" appearance={{ variables: { colorPrimary: "#2451D6" } }}>
+      <html lang="en" className={`${sans.variable} ${jetbrains.variable} h-full antialiased`}>
         <body className="min-h-full flex flex-col">
           <script
             dangerouslySetInnerHTML={{
@@ -58,7 +56,6 @@ export default function RootLayout({ children }) {
             }}
           />
           {children}
-          <ThemeToggle />
           <ToastContainer />
           <OnboardingModal />
         </body>

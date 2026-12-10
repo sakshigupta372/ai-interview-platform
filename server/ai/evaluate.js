@@ -55,7 +55,7 @@ Return ONLY valid JSON. No markdown, no extra text.
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const client = getAI(userApiKey);
-      const response = await generateContentWithFallback(client, prompt);
+      const response = await generateContentWithFallback(client, prompt, { json: true });
 
       let textData = extractResponseText(response);
 
@@ -75,7 +75,7 @@ Return ONLY valid JSON. No markdown, no extra text.
 
       if ((isRateLimit || badJson) && attempt < 3) {
         const waitTime = attempt * 8000; // 8s, then 16s
-        console.warn(`⚠️  Gemini rate limit hit. Retrying in ${waitTime / 1000}s... (attempt ${attempt}/3)`);
+        console.warn(`⚠️  AI call failed. Retrying in ${waitTime / 1000}s... (attempt ${attempt}/3)`);
         await sleep(waitTime);
         continue;
       }

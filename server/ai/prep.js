@@ -82,7 +82,7 @@ async function generatePrepSet({ resumeContext, linkedinText, targetRole, langua
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const client = getAI(userApiKey);
-      const response = await generateContentWithFallback(client, prompt);
+      const response = await generateContentWithFallback(client, prompt, { json: true });
       const text = extractResponseText(response);
       const first = text.indexOf("{");
       const last = text.lastIndexOf("}");
