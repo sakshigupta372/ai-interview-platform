@@ -3,30 +3,19 @@
 import { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Zap,
-  Mic, MicOff, Lightbulb, Target, Brain, Activity,
-  Download, Volume2, Video,
-} from "lucide-react";
 import { getApiBase } from "@/lib/api";
 import { APP_NAME, loadResumeContext, saveResumeContext, saveActiveInterview, loadActiveInterview, clearActiveInterview } from "@/lib/brand";
-import { messagesFromSession, questionNumberFromChat, QUESTIONS_PER_INTERVIEW } from "@/lib/resumeInterview";
+import { messagesFromSession } from "@/lib/resumeInterview";
 import { toast } from "@/lib/toast";
 import { speak as ttsSpeak, cancelSpeech, loadElevenLabsKey, saveElevenLabsKey, unlockSpeech, primeInterviewerVoice, setVoiceSpeed, loadVoiceSpeed, playAck, warmupAcks, flushSpokenSentences } from "@/lib/tts";
-import { interviewerTitle, interviewerPromptRole, toneLabel } from "@/lib/persona";
+import { interviewerPromptRole } from "@/lib/persona";
 import { DeepgramSTT, loadDeepgramKey, saveDeepgramKey } from "@/lib/deepgramSTT";
-import InterviewerAvatar from "@/components/InterviewerAvatar";
-import ScoreChart from "@/components/ScoreChart";
-import VideoCallPanel from "@/components/VideoCallPanel";
 import LandingPage from "@/components/LandingPage";
 import SetupEngine from "@/components/SetupEngine";
-import "@/app/room.css";
+import InterviewRoom from "@/components/InterviewRoom";
+import ReportView from "@/components/ReportView";
 import { getCompany } from "@/lib/companies";
-import { useAuth, useUser, SignInButton, UserButton } from "@clerk/nextjs";
-import dynamic from "next/dynamic";
-
-const CodeEditor = dynamic(() => import("@/components/CodeEditor"), { ssr: false });
+import { useAuth, useUser } from "@clerk/nextjs";
 
 const SETUP_DRAFT_KEY = "nexus_setup_draft";
 const REPORT_KEY = "nexus_last_report";
@@ -57,141 +46,6 @@ function writeSetupDraft(draft) {
 }
 function clearSetupDraft() {
   try { sessionStorage.removeItem(SETUP_DRAFT_KEY); } catch {}
-}
-
-// ─── ShapeGrid (canvas) ───────────────────────────────────────────────────────
-function ShapeGrid() {
-  const ref = useRef(null);
-  const mouse = useRef({ x: -999, y: -999 });
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext("2d");
-    const resize = () => { c.width = window.innerWidth; c.height = window.innerHeight; };
-    resize();
-    window.addEventListener("resize", resize);
-    const onMouse = (e) => { mouse.current = { x: e.clientX, y: e.clientY }; };
-    window.addEventListener("mousemove", onMouse);
-    let raf;
-    const draw = () => {
-      ctx.clearRect(0, 0, c.width, c.height);
-      const cell = 58, gap = 2;
-      const cols = Math.ceil(c.width / (cell + gap));
-      const rows = Math.ceil(c.height / (cell + gap));
-      for (let r = 0; r < rows; r++) {
-        for (let cl = 0; cl < cols; cl++) {
-          const cx = cl * (cell + gap) + cell / 2;
-          const cy = r * (cell + gap) + cell / 2;
-          const dx = mouse.current.x - cx, dy = mouse.current.y - cy;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          const inf = Math.max(0, 1 - dist / 140);
-          const a = 0.045 + inf * 0.22;
-          const s = (cell * 0.3) * (1 + inf * 0.5);
-          ctx.save(); ctx.translate(cx, cy);
-          ctx.globalAlpha = a;
-          ctx.fillStyle = "#4A3DF0";
-          const t = (r + cl) % 3;
-          if (t === 0) { ctx.fillRect(-s / 2, -s / 2, s, s); }
-          else if (t === 1) { ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, Math.PI * 2); ctx.fill(); }
-          else { ctx.beginPath(); ctx.moveTo(0, -s / 2); ctx.lineTo(s / 2, 0); ctx.lineTo(0, s / 2); ctx.lineTo(-s / 2, 0); ctx.closePath(); ctx.fill(); }
-          ctx.restore();
-        }
-      }
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); window.removeEventListener("mousemove", onMouse); };
-  }, []);
-  return <canvas ref={ref} style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", display: "block" }} />;
-}
-
-// ─── Typewriter ───────────────────────────────────────────────────────────────
-function TypewriterText({ text, delay = 18 }) {
-  const [out, setOut] = useState("");
-  useEffect(() => {
-    setOut(""); let i = 0;
-    const id = setInterval(() => { setOut(p => p + text.charAt(i)); i++; if (i >= text.length) clearInterval(id); }, delay);
-    return () => clearInterval(id);
-  }, [text]);
-  return <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, color: "#0E1A3A", margin: 0 }}>{out}</p>;
-}
-
-// ─── Small metre bar ─────────────────────────────────────────────────────────
-function Meter({ label, value }) {
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#596079", marginBottom: 6 }}>
-        <span>{label}</span><span style={{ fontFamily: "monospace" }}>{Math.floor(value)}%</span>
-      </div>
-      <div style={{ width: "100%", height: 2, background: "#ECEBFE", borderRadius: 99 }}>
-        <div style={{ width: `${value}%`, height: "100%", background: "#4A3DF0", borderRadius: 99, transition: "width .4s" }} />
-      </div>
-    </div>
-  );
-}
-
-// ─── Shared panel style ───────────────────────────────────────────────────────
-const panel = { background: "#FFFFFF", border: "1px solid #E3E5F1", borderRadius: 20, boxShadow: "0 1px 2px rgba(14,26,58,.04), 0 18px 40px -22px rgba(14,26,58,.28)" };
-const label = { fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "#596079", marginBottom: 6, display: "block" };
-const inputStyle = { width: "100%", background: "#FBFAF7", border: "1px solid #E3E5F1", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#0E1A3A", outline: "none", boxSizing: "border-box" };
-
-// ─── Chat message with ideal-answer toggle ────────────────────────────────────
-function ChatMessage({ msg, onPlay }) {
-  const [showIdeal, setShowIdeal] = useState(false);
-  const ev = msg.evaluation;
-  const isAi = msg.role === "ai";
-  return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-      style={{ display: "flex", justifyContent: isAi ? "flex-start" : "flex-end", paddingLeft: msg.isFollowUp ? 24 : 0 }}>
-      <div style={{
-        maxWidth: "88%",
-        borderRadius: isAi ? "4px 18px 18px 18px" : "18px 4px 18px 18px",
-        padding: "14px 18px",
-        background: isAi ? "#EFF0FB" : "#FFFFFF",
-        border: `1px solid ${isAi ? "#DCE0FA" : "#E3E5F1"}`,
-        fontSize: 13, lineHeight: 1.65, color: "#0E1A3A",
-      }}>
-        <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{msg.text}</p>
-        {isAi && onPlay && (
-          <button type="button" onClick={() => { unlockSpeech(); primeInterviewerVoice(); onPlay(msg.text); }} aria-label="Play question"
-            style={{ marginTop: 10, display: "inline-flex", alignItems: "center", gap: 6, background: "#fff", border: "1px solid #DCE0FA", color: "#4A3DF0", borderRadius: 8, padding: "5px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
-            <Volume2 size={13} /> Listen
-          </button>
-        )}
-        {ev && (
-          <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #E3E5F1" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <span style={{ fontSize: 10, color: "#596079", letterSpacing: "0.08em", textTransform: "uppercase" }}>Score</span>
-              <span style={{ fontSize: 18, fontWeight: 800, color: ev.score >= 7 ? "#0B6B60" : "#0E1A3A" }}>{ev.score}<span style={{ fontSize: 11, color: "#9AA0B8" }}>/10</span></span>
-            </div>
-            <div style={{ width: "100%", height: 2, background: "#ECEBFE", borderRadius: 99, marginBottom: 8 }}>
-              <div style={{ width: `${ev.score * 10}%`, height: "100%", background: "#4A3DF0", borderRadius: 99 }} />
-            </div>
-            {ev.time_complexity && (
-              <div style={{ display: "flex", gap: 10, marginBottom: 6 }}>
-                <span style={{ fontSize: 10, color: "#596079", fontFamily: "monospace" }}>Est. T: {ev.time_complexity}</span>
-                <span style={{ fontSize: 10, color: "#596079", fontFamily: "monospace" }}>Est. S: {ev.space_complexity}</span>
-              </div>
-            )}
-            <p style={{ margin: "0 0 8px", fontSize: 11, color: "#596079", fontStyle: "italic" }}>{ev.suggestions}</p>
-            {ev.ideal_answer && (
-              <>
-                <button onClick={() => setShowIdeal(p => !p)}
-                  style={{ fontSize: 10, color: "#4A3DF0", background: "#ECEBFE", border: "1px solid #DCE0FA", borderRadius: 6, padding: "4px 10px", cursor: "pointer", letterSpacing: "0.06em", textTransform: "uppercase" }}>
-                  {showIdeal ? "Hide" : "Show"} ideal answer
-                </button>
-                {showIdeal && (
-                  <div style={{ marginTop: 10, padding: "10px 14px", background: "#FBFAF7", border: "1px solid #E3E5F1", borderRadius: 10, fontSize: 12, color: "#36405F", lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
-                    {ev.ideal_answer}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </motion.div>
-  );
 }
 
 // ─── SSE streaming helper ─────────────────────────────────────────────────────
@@ -285,11 +139,10 @@ export default function Home() {
   const [elevenLabsKey, setElevenLabsKey] = useState("");
   const [deepgramKey, setDeepgramKey] = useState("");
 
-  // After Clerk loads, restore a saved setup draft. A previously pasted Gemini key is discarded.
+  // After Clerk loads, restore a saved setup draft.
   useEffect(() => {
     if (!isLoaded) return;
     if (userId) {
-      try { sessionStorage.removeItem("nexus_gemini_key"); sessionStorage.removeItem("careerforge_gemini_key"); } catch {}
       const savedResume = loadResumeContext();
       if (savedResume) setResumeContext(savedResume);
       const el = loadElevenLabsKey(); if (el) setElevenLabsKey(el);
@@ -576,7 +429,7 @@ export default function Home() {
   };
 
   const stageRef = useRef(stage);
-  stageRef.current = stage;
+  useEffect(() => { stageRef.current = stage; }, [stage]);
 
   useEffect(() => {
     const current = stageRef.current;
@@ -993,444 +846,100 @@ export default function Home() {
   }, [stage]);
 
   // ─── Render ────────────────────────────────────────────────────────────────
-  const showLanding = stage === "landing";
-  const showSetup = stage === "setup";
+  if (stage === "landing") {
+    return (
+      <LandingPage
+        onStart={openConfig}
+        userId={userId}
+        isLoaded={isLoaded}
+        resumeOffer={resumeOffer}
+        onResume={() => resumeOffer && restoreInterview(resumeOffer.session, resumeOffer.meta)}
+        onDiscardResume={() => { clearActiveInterview(); setResumeOffer(null); }}
+      />
+    );
+  }
+
+  if (stage === "setup") {
+    return (
+      <SetupEngine
+        onStart={startInterview}
+        isLoaded={isLoaded}
+        userId={userId}
+        freeQuota={freeQuota}
+        role={role}
+        setRole={setRole}
+        company={company}
+        setCompany={setCompany}
+        persona={persona}
+        setPersona={setPersona}
+        timerMode={timerMode}
+        setTimerMode={setTimerMode}
+        interviewType={interviewType}
+        setInterviewType={setInterviewType}
+        isTyping={isTyping}
+        drillMode={drillMode}
+        setDrillMode={setDrillMode}
+        startError={startError}
+        language={language}
+        setLanguage={setLanguage}
+        resumeFile={resumeFile}
+        resumeContext={resumeContext}
+        isParsingResume={isParsingResume}
+        onResumeUpload={handleResumeUpload}
+        onResumeClear={handleResumeClear}
+        jobDescription={jobDescription}
+        setJobDescription={setJobDescription}
+        goals={goals}
+        onSaveGoal={saveGoal}
+        onUseGoal={useGoal}
+        onDeleteGoal={deleteGoal}
+      />
+    );
+  }
+
+  if (stage === "interview") {
+    return (
+      <InterviewRoom
+        company={company}
+        interviewType={interviewType}
+        persona={persona}
+        chatHistory={chatHistory}
+        streamingText={streamingText}
+        isTyping={isTyping}
+        chatEndRef={chatEndRef}
+        currentDifficulty={currentDifficulty}
+        timerMode={timerMode}
+        timeLeft={timeLeft}
+        answer={answer}
+        setAnswer={setAnswer}
+        onSubmit={submitAnswer}
+        isCodingRound={isCodingRound}
+        codeLanguage={codeLanguage}
+        setCodeLanguage={setCodeLanguage}
+        isRecording={isRecording}
+        isAiSpeaking={isAiSpeaking}
+        onToggleRecording={toggleRecording}
+        onPlay={(text) => { unlockSpeech(); primeInterviewerVoice(); speak(text); }}
+        candidateName={getCandidateName()}
+        voiceSpeed={voiceSpeed}
+        onVoiceSpeed={(rate) => { setVoiceSpeed(rate); setVoiceSpeedState(rate); }}
+        liveClarity={liveClarity}
+        liveConfidence={liveConfidence}
+        strengths={strengths}
+        weaknesses={weaknesses}
+        onExit={() => { cancelSpeech(); stopListening(); clearSetupDraft(); setStage("landing"); }}
+      />
+    );
+  }
 
   return (
-    <>
-      {showLanding && (
-        <LandingPage
-          onStart={openConfig}
-          userId={userId}
-          isLoaded={isLoaded}
-          resumeOffer={resumeOffer}
-          onResume={() => resumeOffer && restoreInterview(resumeOffer.session, resumeOffer.meta)}
-          onDiscardResume={() => { clearActiveInterview(); setResumeOffer(null); }}
-        />
-      )}
-      {showSetup && (
-        <SetupEngine
-          stage={stage}
-          onBack={closeConfig}
-          onStart={startInterview}
-          isLoaded={isLoaded}
-          userId={userId}
-          freeQuota={freeQuota}
-          role={role}
-          setRole={setRole}
-          company={company}
-          setCompany={setCompany}
-          persona={persona}
-          setPersona={setPersona}
-          timerMode={timerMode}
-          setTimerMode={setTimerMode}
-          interviewType={interviewType}
-          setInterviewType={setInterviewType}
-          isTyping={isTyping}
-          drillMode={drillMode}
-          setDrillMode={setDrillMode}
-          startError={startError}
-          language={language}
-          setLanguage={setLanguage}
-          resumeFile={resumeFile}
-          resumeContext={resumeContext}
-          isParsingResume={isParsingResume}
-          onResumeUpload={handleResumeUpload}
-          onResumeClear={handleResumeClear}
-          jobDescription={jobDescription}
-          setJobDescription={setJobDescription}
-          goals={goals}
-          onSaveGoal={saveGoal}
-          onUseGoal={useGoal}
-          onDeleteGoal={deleteGoal}
-        />
-      )}
-      {!showLanding && !showSetup && (
-    <div className="nx-room">
-      <div className="nx-grain" aria-hidden="true" />
-      <ShapeGrid />
-
-      {/* NAV */}
-      <nav className="nx-room-nav">
-        <button type="button" className="nx-room-logo" onClick={() => { clearSetupDraft(); setStage("landing"); }} aria-label="Back to home">
-          <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-            <rect x="1" y="1" width="28" height="28" rx="9" fill="#0E1A3A" />
-            <path d="M10 20.5V9.5l10 11V9.5" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="20" cy="9.5" r="2.6" fill="#4A3DF0" stroke="#fff" strokeWidth="1.2" />
-          </svg>
-          <span>NEXUS<b>.AI</b></span>
-        </button>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {isLoaded && !userId && (
-            <SignInButton mode="redirect">
-              <button type="button" className="nav-txt-btn">Log in</button>
-            </SignInButton>
-          )}
-          {isLoaded && userId && (
-            <>
-              <button onClick={() => window.location.href = "/mentor"} className="nav-txt-btn">Mentor</button>
-              <button onClick={() => window.location.href = "/profile"} className="nav-txt-btn">History</button>
-              <UserButton />
-            </>
-          )}
-        </div>
-      </nav>
-
-      {/* MAIN */}
-      <main className="nx-room-main">
-        <AnimatePresence mode="wait">
-
-          {/* ══ INTERVIEW ════════════════════════════════════════════════════ */}
-          {stage === "interview" && (
-            <motion.div key="interview"
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-              className="interview-grid"
-            >
-              {/* Chat */}
-              <div className="interview-chat" style={{ ...panel, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-                {/* Header */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 20px", borderBottom: "1px solid #E3E5F1" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <InterviewerAvatar persona={persona} isSpeaking={isAiSpeaking} isListening={isRecording} />
-                    <div>
-                      <p style={{ fontWeight: 700, fontSize: 13, margin: 0, color: "#0E1A3A" }}>{interviewerTitle(company, interviewType)}</p>
-                      <p style={{ fontSize: 10, color: "#596079", margin: 0, letterSpacing: "0.06em", textTransform: "uppercase" }}>{interviewType} · {company === "Agnostic" ? "General" : company} · {toneLabel(persona)}</p>
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: "4px 12px", borderRadius: 99, border: "1px solid #E3E5F1", background: "#fff", color: "#36405F", letterSpacing: "0.04em" }}>
-                      Question {questionNumberFromChat(chatHistory)} of {QUESTIONS_PER_INTERVIEW}
-                    </span>
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: "4px 12px", borderRadius: 99, border: "1px solid #DCE0FA", background: "#ECEBFE", color: "#4A3DF0", letterSpacing: "0.06em", textTransform: "uppercase" }}>{currentDifficulty}</span>
-                    <button type="button" className="interview-stats-toggle" onClick={() => setShowMobileStats((v) => !v)}>
-                      {showMobileStats ? "Hide stats" : "Stats"}
-                    </button>
-                    {timerMode !== "Practice Mode" && (
-                      <span className={timeLeft <= 10 ? "timer-urgent" : ""} style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 700, padding: "4px 12px", borderRadius: 8, border: `1px solid ${timeLeft <= 15 ? "#E5484D" : "#E3E5F1"}`, color: timeLeft <= 15 ? "#E5484D" : "#36405F", background: "#fff" }}>
-                        {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Messages */}
-                <div style={{ flex: 1, overflowY: "auto", padding: "20px", display: "flex", flexDirection: "column", gap: 16 }}>
-                  {chatHistory.map((msg, i) => (
-                    <ChatMessage key={i} msg={msg} onPlay={speak} />
-                  ))}
-                  {/* Live streaming bubble */}
-                  {streamingText && (
-                    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                      style={{ display: "flex", justifyContent: "flex-start" }}>
-                      <div style={{ maxWidth: "88%", borderRadius: "4px 18px 18px 18px", padding: "14px 18px", background: "#EFF0FB", border: "1px solid #DCE0FA", fontSize: 13, lineHeight: 1.65 }}>
-                        <p style={{ margin: 0, whiteSpace: "pre-wrap", color: "#0E1A3A" }}>
-                          {streamingText}<span className="cursor-blink">▌</span>
-                        </p>
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {/* Evaluating indicator (only while waiting for eval response, not while streaming) */}
-                  {isTyping && !streamingText && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#EFF0FB", border: "1px solid #DCE0FA", borderRadius: "4px 18px 18px 18px", padding: "12px 18px", width: "fit-content" }}>
-                        {[0, 100, 200].map(d => <div key={d} className="bounce-dot" style={{ width: 5, height: d === 100 ? 14 : 8, background: "#4A3DF0", borderRadius: 3, animationDelay: `${d}ms` }} />)}
-                        <span style={{ fontSize: 10, fontFamily: "monospace", color: "#596079", letterSpacing: "0.08em", textTransform: "uppercase", marginLeft: 6 }}>Next question</span>
-                      </div>
-                    </div>
-                  )}
-                  <div ref={chatEndRef} />
-                </div>
-
-                {/* Hint bar */}
-                <div style={{ padding: "8px 20px", borderTop: "1px solid #E3E5F1", fontSize: 10, color: "#596079", fontFamily: "monospace", display: "flex", gap: 8, alignItems: "center" }}>
-                  <Lightbulb size={11} />
-                  {interviewType === "Technical" && "FORMAT: 1. Concept  2. Implementation  3. Edge Cases"}
-                  {interviewType === "System Design" && "FORMAT: 1. Requirements  2. Architecture  3. Bottlenecks"}
-                  {interviewType === "HR & Culture" && "STAR: Situation → Task → Action → Result"}
-                  {interviewType === "Coding Round" && "Write your solution then hit Submit — AI reviews it (code is not executed) and estimates time & space complexity. Ctrl+Enter submits."}
-                </div>
-
-                {/* Input */}
-                <div style={{ padding: "14px 16px", borderTop: "1px solid #E3E5F1", background: "#FBFAF7", display: "flex", gap: 10, alignItems: "flex-end" }}>
-                  {!isCodingRound && (
-                    <button onClick={toggleRecording} title={isRecording ? "Stop listening" : "Speak your answer"} aria-label={isRecording ? "Stop listening" : "Speak your answer"} style={{ width: 46, height: 46, borderRadius: 12, border: `1px solid ${isRecording ? "#4A3DF0" : "#E3E5F1"}`, background: isRecording ? "#ECEBFE" : "#fff", color: isRecording ? "#4A3DF0" : "#596079", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                      {isRecording ? <Mic size={18} /> : <MicOff size={18} />}
-                    </button>
-                  )}
-                  <div style={{ flex: 1, position: "relative" }}>
-                    {isCodingRound ? (
-                      <div style={{ paddingBottom: 44 }}>
-                        <CodeEditor value={answer} onChange={setAnswer} language={codeLanguage} onLanguageChange={setCodeLanguage} />
-                      </div>
-                    ) : (
-                      <textarea value={answer} onChange={e => setAnswer(e.target.value)}
-                        placeholder={isRecording ? "Listening… speak now" : "Type your answer · Ctrl+Enter to submit"}
-                        rows={2}
-                        style={{ width: "100%", background: "#fff", border: "1px solid #E3E5F1", borderRadius: 12, padding: "11px 50px 11px 14px", fontSize: 13, color: "#0E1A3A", fontFamily: "inherit", outline: "none", resize: "none", boxSizing: "border-box" }} />
-                    )}
-                    <button onClick={() => submitAnswer()} disabled={!answer.trim() || isTyping}
-                      style={{ position: "absolute", right: 8, bottom: 8, width: 34, height: 34, borderRadius: 8, background: answer.trim() && !isTyping ? "#4A3DF0" : "#E3E5F1", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                      <Zap size={15} color={answer.trim() && !isTyping ? "#fff" : "#9AA0B8"} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Sidebar */}
-              <div className={showMobileStats ? "interview-sidebar open" : "interview-sidebar"}>
-                <div style={{ ...panel, padding: 12 }}>
-                  <p style={{ ...label, marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                    <Video size={12} /> Video Call
-                  </p>
-                  <VideoCallPanel
-                    persona={persona}
-                    isSpeaking={isAiSpeaking}
-                    isListening={isRecording}
-                    label={getCandidateName() || "You"}
-                  />
-                </div>
-                <div style={{ ...panel, padding: 20 }}>
-                  <p style={{ ...label, marginBottom: 10 }}>Voice speed</p>
-                  <div className="nx-speed" role="group" aria-label="Voice speed">
-                    {[1, 1.15, 1.3].map((rate) => (
-                      <button
-                        key={rate}
-                        type="button"
-                        className={voiceSpeed === rate ? "on" : ""}
-                        onClick={() => {
-                          setVoiceSpeed(rate);
-                          setVoiceSpeedState(rate);
-                        }}
-                      >
-                        {rate}x
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div style={{ ...panel, padding: 20 }}>
-                  <p style={{ ...label, display: "flex", alignItems: "center", gap: 6, marginBottom: 16 }}><Activity size={12} /> Live Sensors</p>
-                  <Meter label="Clarity" value={liveClarity} />
-                  <Meter label="Confidence" value={liveConfidence} />
-                  <p style={{ fontSize: 9, color: "#9AA0B8", textAlign: "center", fontFamily: "monospace", marginTop: 8 }}>Type to activate</p>
-                </div>
-                <div style={{ ...panel, padding: 20, flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-                  {weaknesses.length > 0 && (
-                    <div style={{ background: "#ECEBFE", border: "1px solid #DCE0FA", borderRadius: 10, padding: "8px 12px", marginBottom: 14, display: "flex", gap: 8, alignItems: "center" }}>
-                      <Brain size={11} color="#4A3DF0" />
-                      <span style={{ fontSize: 9, color: "#4A3DF0", fontFamily: "monospace", textTransform: "uppercase", letterSpacing: "0.06em" }}>Recall: {weaknesses[0]?.slice(0, 22)}…</span>
-                    </div>
-                  )}
-                  <p style={{ ...label, display: "flex", alignItems: "center", gap: 6, marginBottom: 14 }}><Target size={12} /> Neural Profile</p>
-                  <div style={{ flex: 1, overflowY: "auto" }}>
-                    <p style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", color: "#9AA0B8", letterSpacing: "0.08em", marginBottom: 8 }}>Weaknesses</p>
-                    {weaknesses.length === 0 ? <p style={{ fontSize: 11, color: "#9AA0B8", fontStyle: "italic" }}>None yet</p>
-                      : weaknesses.map((w, i) => <p key={i} style={{ fontSize: 11, color: "#36405F", marginBottom: 4 }}>— {w}</p>)}
-                    <p style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", color: "#9AA0B8", letterSpacing: "0.08em", marginBottom: 8, marginTop: 16 }}>Strengths</p>
-                    {strengths.length === 0 ? <p style={{ fontSize: 11, color: "#9AA0B8", fontStyle: "italic" }}>None yet</p>
-                      : strengths.map((s, i) => <p key={i} style={{ fontSize: 11, color: "#36405F", marginBottom: 4 }}>+ {s}</p>)}
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {/* ══ DEBRIEF ══════════════════════════════════════════════════════ */}
-          {(stage === "debrief" || stage === "dashboard") && !finalSummary && (
-            <div style={{ ...panel, padding: "48px 32px", maxWidth: 520, textAlign: "center" }}>
-              <h2 style={{ margin: "0 0 8px", fontSize: 24 }}>No report yet</h2>
-              <p style={{ color: "#596079", margin: "0 0 20px" }}>Finish an interview and the score report shows up on this page.</p>
-              <button type="button" onClick={() => setStage("setup")} style={{ padding: "12px 18px", borderRadius: 10, border: "none", background: "#4A3DF0", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
-                Start an interview
-              </button>
-            </div>
-          )}
-
-          {stage === "debrief" && finalSummary && (
-            <motion.div key="debrief" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-              style={{ width: "100%", maxWidth: 820 }}>
-              <div className="nx-debrief" style={{ ...panel, padding: "40px 44px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
-                  <div>
-                    <h2 style={{ fontSize: 26, fontWeight: 900, letterSpacing: "-0.02em", margin: "0 0 4px" }}>Debrief</h2>
-                    <p style={{ fontSize: 11, color: "#596079", fontFamily: "monospace", margin: 0 }}>
-                      Review each answer before seeing your final score
-                    </p>
-                  </div>
-                  <button onClick={() => setStage("dashboard")}
-                    style={{ padding: "10px 20px", borderRadius: 10, background: "#4A3DF0", color: "#fff", border: "none", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
-                    Full Dashboard →
-                  </button>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-                  {finalSummary.history.map((item, idx) => {
-                    const s = item?.evaluation?.score ?? 0;
-                    const col = s >= 7 ? "#0B6B60" : s >= 5 ? "#9A4507" : "#FF5B37";
-                    return (
-                      <div key={idx} style={{ background: "#FBFAF7", border: "1px solid #E3E5F1", borderRadius: 14, overflow: "hidden" }}>
-                        {/* Question header */}
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 20px", borderBottom: "1px solid #E3E5F1", background: "#fff" }}>
-                          <span style={{ fontSize: 10, fontWeight: 700, color: "#596079", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                            Q{idx + 1} · {item.difficulty || "Medium"}
-                          </span>
-                          <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 16, color: col }}>{s}/10</span>
-                        </div>
-
-                        <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
-                          {/* Question text */}
-                          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "#0E1A3A" }}>
-                            {item.question}
-                          </p>
-
-                          {/* Score bar */}
-                          <div style={{ width: "100%", height: 6, background: "rgba(23,22,18,0.06)", borderRadius: 99, overflow: "hidden" }}>
-                            <div className="nx-fill" style={{ width: `${Math.max(s * 10, s ? 6 : 0)}%`, height: "100%", background: col, borderRadius: 99, animationDelay: `${idx * 0.06}s` }} />
-                          </div>
-
-                          {/* Your answer vs ideal */}
-                          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                            <div style={{ background: "#fff", border: "1px solid #E3E5F1", borderRadius: 10, padding: "12px 14px" }}>
-                              <p style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#596079", marginBottom: 6 }}>Your Answer</p>
-                              <p style={{ fontSize: 11, color: "#36405F", lineHeight: 1.6, margin: 0 }}>{item.answer || "—"}</p>
-                            </div>
-                            {item?.evaluation?.ideal_answer && (
-                              <div style={{ background: "#F7F4EE", border: "1px solid #E6E1D6", borderRadius: 10, padding: "12px 14px" }}>
-                                <p style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#9A4507", marginBottom: 6 }}>Ideal Answer</p>
-                                <p style={{ fontSize: 11, color: "#36405F", lineHeight: 1.6, margin: 0 }}>{item.evaluation.ideal_answer}</p>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Tip */}
-                          {item?.evaluation?.suggestions && (
-                            <p style={{ margin: 0, fontSize: 11, color: "#9A4507", fontStyle: "italic", borderLeft: "2px solid #E7C49A", paddingLeft: 10 }}>
-                              {item.evaluation.suggestions}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div style={{ marginTop: 28, display: "flex", gap: 12, justifyContent: "flex-end" }}>
-                  <button onClick={() => window.location.reload()}
-                    style={{ padding: "12px 22px", borderRadius: 10, background: "#fff", color: "#0E1A3A", border: "1px solid #D7D9E6", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
-                    New Simulation
-                  </button>
-                  <button onClick={() => setStage("dashboard")}
-                    style={{ padding: "12px 22px", borderRadius: 10, background: "#4A3DF0", color: "#fff", border: "none", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>
-                    View Full Dashboard →
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {/* ══ DASHBOARD ════════════════════════════════════════════════════ */}
-          {stage === "dashboard" && finalSummary && (() => {
-            const scores = finalSummary.history.map(h => h?.evaluation?.score ?? 0);
-            const avgScore = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : "—";
-            return (
-              <motion.div key="dashboard" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
-                style={{ width: "100%", maxWidth: 900, ...panel, padding: "48px 52px" }}>
-                <h2 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em", margin: "0 0 4px", color: "#0E1A3A" }}>Simulation Report</h2>
-                <p style={{ fontSize: 11, color: "#596079", fontFamily: "monospace", margin: "0 0 36px" }}>
-                  {company} · {interviewType} · {role}
-                </p>
-
-                {/* Stats row */}
-                <div style={{ marginBottom: 28 }}>
-                  <ScoreChart scores={scores} />
-                </div>
-
-                <div className="dashboard-stats">
-                  {[
-                    ["Avg Score", `${avgScore}/10`],
-                    ["Peak Difficulty", finalSummary.currentDifficulty],
-                    ["Strengths", finalSummary.globalStrengths.length],
-                    ["Questions", finalSummary.history.length],
-                  ].map(([l, v]) => (
-                    <div key={l} style={{ background: "#FBFAF7", border: "1px solid #E3E5F1", borderRadius: 14, padding: "20px 18px", textAlign: "center" }}>
-                      <p style={{ fontSize: 10, color: "#596079", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>{l}</p>
-                      <p style={{ fontSize: 22, fontWeight: 800, margin: 0, color: "#0E1A3A" }}>{v}</p>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Per-question breakdown */}
-                <div style={{ marginBottom: 28 }}>
-                  <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#596079", marginBottom: 14 }}>Question Breakdown</p>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                    {finalSummary.history.map((item, idx) => {
-                      const s = item?.evaluation?.score ?? 0;
-                      const barColor = s >= 7 ? "#0B6B60" : s >= 5 ? "#9A4507" : "#9B1C1C";
-                      return (
-                        <div key={idx} style={{ background: "#FBFAF7", border: "1px solid #E3E5F1", borderRadius: 12, padding: "14px 18px" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                            <span style={{ fontSize: 11, color: "#36405F", maxWidth: "80%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              Q{idx + 1} · <span style={{ color: "#9AA0B8", fontStyle: "italic" }}>{item.difficulty || "Medium"}</span> — {item.question}
-                            </span>
-                            <span style={{ fontFamily: "monospace", fontWeight: 800, fontSize: 14, color: barColor, whiteSpace: "nowrap", marginLeft: 12 }}>{s}/10</span>
-                          </div>
-                          <div style={{ width: "100%", height: 2, background: "#ECEBFE", borderRadius: 99 }}>
-                            <div style={{ width: `${s * 10}%`, height: "100%", background: barColor, borderRadius: 99, transition: "width .6s" }} />
-                          </div>
-                          {item?.evaluation?.suggestions && (
-                            <p style={{ margin: "8px 0 0", fontSize: 11, color: "#596079", fontStyle: "italic" }}>
-                              💡 {item.evaluation.suggestions}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Strengths & Weaknesses */}
-                {(finalSummary.globalStrengths.length > 0 || finalSummary.globalWeaknesses.length > 0) && (
-                  <div className="sw-grid" style={{ marginBottom: 28 }}>
-                    <div style={{ background: "#E2F2EE", border: "1px solid #C8E6DE", borderRadius: 12, padding: "18px 20px" }}>
-                      <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#0B6B60", marginBottom: 10 }}>Strengths</p>
-                      {finalSummary.globalStrengths.length === 0
-                        ? <p style={{ fontSize: 11, color: "#9AA0B8", fontStyle: "italic" }}>None detected</p>
-                        : finalSummary.globalStrengths.map((s, i) => <p key={i} style={{ fontSize: 12, color: "#36405F", margin: "0 0 4px" }}>+ {s}</p>)}
-                    </div>
-                    <div style={{ background: "#FCEEDD", border: "1px solid #F4D7B5", borderRadius: 12, padding: "18px 20px" }}>
-                      <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "#9A4507", marginBottom: 10 }}>Areas to Improve</p>
-                      {finalSummary.globalWeaknesses.length === 0
-                        ? <p style={{ fontSize: 11, color: "#9AA0B8", fontStyle: "italic" }}>None detected</p>
-                        : finalSummary.globalWeaknesses.map((w, i) => <p key={i} style={{ fontSize: 12, color: "#36405F", margin: "0 0 4px" }}>— {w}</p>)}
-                    </div>
-                  </div>
-                )}
-
-                {/* Actions */}
-                <div className="dashboard-actions">
-                  <button onClick={downloadReport} style={{ padding: 14, borderRadius: 12, background: "#fff", color: "#0E1A3A", fontWeight: 600, fontSize: 13, border: "1px solid #D7D9E6", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                    <Download size={13} /> PDF Report
-                  </button>
-                  <button onClick={() => window.location.href = "/profile"} style={{ padding: 14, borderRadius: 12, background: "#fff", color: "#0E1A3A", fontWeight: 600, fontSize: 13, border: "1px solid #D7D9E6", cursor: "pointer" }}>
-                    View History →
-                  </button>
-                  <button onClick={() => window.location.reload()} style={{ padding: 14, borderRadius: 12, background: "#4A3DF0", color: "#fff", fontWeight: 600, fontSize: 13, border: "none", cursor: "pointer" }}>
-                    New Simulation
-                  </button>
-                </div>
-              </motion.div>
-            );
-          })()}
-
-        </AnimatePresence>
-      </main>
-
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .nx-room textarea::placeholder, .nx-room input::placeholder { color: #9AA0B8; }
-      `}</style>
-    </div>
-      )}
-    </>
+    <ReportView
+      summary={finalSummary}
+      company={company}
+      interviewType={interviewType}
+      role={role}
+      onDownload={downloadReport}
+      onNew={() => { setFinalSummary(null); try { sessionStorage.removeItem(REPORT_KEY); } catch {} setStage("setup"); }}
+    />
   );
 }

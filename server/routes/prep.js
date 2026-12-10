@@ -7,7 +7,7 @@ const { requireAuth } = require("../middleware/auth");
 const { extractPdfText } = require("../services/pdfText");
 const { extractResumeContext } = require("../ai/resumeParser");
 const { generatePrepSet } = require("../ai/prep");
-const { platformKeyAvailable, mapGeminiError } = require("../ai/llm");
+const { platformKeyAvailable, mapAIError } = require("../ai/llm");
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -72,7 +72,7 @@ router.post("/generate", requireAuth, handleUpload, async (req, res) => {
     if (error instanceof SyntaxError) {
       return res.status(502).json({ error: "The AI returned malformed data. Please try again." });
     }
-    const mapped = mapGeminiError(error);
+    const mapped = mapAIError(error);
     res.status(mapped.status).json({ error: mapped.error });
   }
 });

@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const sessionService = require("../services/session");
 const { runCoachAgent } = require("../ai/coach");
-const { platformKeyAvailable, mapGeminiError } = require("../ai/llm");
+const { platformKeyAvailable, mapAIError } = require("../ai/llm");
 const { requireAuth } = require("../middleware/auth");
 
 // POST /coach/analyze/:clerkId
@@ -32,7 +32,7 @@ router.post("/analyze/:clerkId", requireAuth, async (req, res) => {
     if (error instanceof SyntaxError) {
       return res.status(500).json({ error: "AI returned malformed data. Try again." });
     }
-    const mapped = mapGeminiError(error);
+    const mapped = mapAIError(error);
     res.status(mapped.status).json({ error: mapped.error });
   }
 });

@@ -43,7 +43,7 @@ ${firstName ? `- You may use the candidate's first name (${firstName}) naturally
     const response = await generateContentWithFallback(client, prompt);
     
     const text = extractResponseText(response);
-    if (!text) throw new Error("Gemini returned an empty response");
+    if (!text) throw new Error("AI returned an empty response");
     return stripNamePlaceholders(text, firstName);
   } catch (error) {
     console.error("Follow-Up Error:", error);
@@ -86,6 +86,9 @@ HARD RULES:
 - Score 4-6: "Okay." then the next question
 - Score <4: "Let's try another angle." then a simpler question
 - Match ${difficulty} difficulty
+- The candidate can see ONLY this conversation. Never refer to a problem, doc, or message that is not already written above.
+- This is a spoken interview, NOT a coding round. Never give a coding problem or ask them to write code. Ask about concepts, experience, or how they would approach something.
+- Plain text only, because it is read aloud: no markdown, headings, lists, code, or examples with input/output.
 - Output ONLY the spoken line — nothing else
 ${firstName ? `- Use "${firstName}" only if it fits — never [Candidate Name]` : "- Skip the name — no placeholders"}`;
 }

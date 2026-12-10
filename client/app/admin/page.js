@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
 import { useAuth } from "@clerk/nextjs";
+import AppShell from "@/components/AppShell";
 import { getApiBase } from "@/lib/api";
 
 const TABS = [
@@ -60,20 +61,12 @@ export default function AdminPage() {
     }
   };
 
-  const shell = {
-    minHeight: "100vh",
-    background: "radial-gradient(110% 80% at 50% 0%, #F4F1EA 0%, #E6E3DC 55%, #DDD9D1 100%)",
-    color: "#171612",
-    fontFamily: "var(--font-dm-sans), Inter, sans-serif",
-    padding: "32px 20px 80px",
-  };
-
-  if (!isLoaded) return <main style={shell} />;
+  if (!isLoaded) return <AppShell active="faculty" />;
   if (!userId) {
     return (
-      <main style={{ ...shell, display: "grid", placeItems: "center" }}>
-        <p>Sign in first. <Link href="/sign-in">Sign in</Link></p>
-      </main>
+      <AppShell active="faculty">
+        <p>Log in first. <Link href="/sign-in">Log in</Link></p>
+      </AppShell>
     );
   }
 
@@ -84,26 +77,21 @@ export default function AdminPage() {
   const rows = tab === "students" ? students : staff;
 
   return (
-    <main style={shell}>
-      <div style={{ maxWidth: 1080, margin: "0 auto" }}>
-        <header style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-end", marginBottom: 22 }}>
+    <AppShell active="faculty">
+        <div className="ui-between">
           <div>
-            <p style={{ margin: 0, fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "#8A8175" }}>NEXUS · Placement</p>
-            <h1 style={{ margin: "6px 0 0", fontSize: 34, letterSpacing: "-0.04em" }}>Faculty desk</h1>
-            <p style={{ margin: "6px 0 0", color: "#5C564E", fontSize: 14 }}>
-              {admin ? "You can see every account and set who is a student, faculty, or admin." : "Students in this placement lab, and how their interviews are going."}
+            <h1>Faculty desk</h1>
+            <p className="ui-muted">
+              {admin ? "You can see every account and set who is a student, faculty, or admin." : "How your students are doing."}
             </p>
           </div>
-          <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-            {data && <span style={pill(data.viewerRole)}>{data.viewerRole}</span>}
-            <Link href="/" style={{ color: "#4A3DF0", fontWeight: 700, fontSize: 13 }}>Back home</Link>
-          </div>
-        </header>
+          {data && <span style={pill(data.viewerRole)}>{data.viewerRole}</span>}
+        </div>
 
         {error && (
           <section style={card}>
             <p style={{ margin: "0 0 8px", fontWeight: 700 }}>{error}</p>
-            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: "#5C564E" }}>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: "var(--u-muted)" }}>
               Students practice interviews. Faculty can open this desk. An admin can promote someone to faculty.
               {yourId ? <> Your id is <code>{yourId}</code>.</> : null}
             </p>
@@ -112,7 +100,7 @@ export default function AdminPage() {
 
         {data && (
           <>
-            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, margin: "18px 0" }}>
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, margin: "0 0 18px" }}>
               {[
                 ["Students", data.counts.students],
                 ["Faculty", data.counts.faculty],
@@ -121,7 +109,7 @@ export default function AdminPage() {
                 ["Started today", data.counts.startedToday],
               ].map(([label, value]) => (
                 <div key={label} style={card}>
-                  <p style={{ margin: 0, fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase", color: "#8A8175" }}>{label}</p>
+                  <p style={{ margin: 0, fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--u-muted)" }}>{label}</p>
                   <p style={{ margin: "8px 0 0", fontSize: 28, fontWeight: 700, letterSpacing: "-0.04em" }}>{value}</p>
                 </div>
               ))}
@@ -133,7 +121,7 @@ export default function AdminPage() {
               ))}
             </div>
 
-            <section style={{ ...card, padding: 0, overflow: "hidden" }}>
+            <section style={{ ...card, padding: 0, overflowX: "auto" }}>
               {tab === "interviews" ? (
                 <table style={table}>
                   <thead>
@@ -173,7 +161,7 @@ export default function AdminPage() {
                               value={person.role}
                               disabled={saving === person.clerkId || person.clerkId === userId}
                               onChange={(e) => setRole(person.clerkId, e.target.value)}
-                              style={{ border: "1px solid #E4DDD2", borderRadius: 8, padding: "6px 8px", background: "#fff", font: "inherit" }}
+                              style={{ border: "1px solid var(--u-line2)", borderRadius: 8, padding: "6px 8px", background: "var(--u-paper)", color: "var(--u-ink)", font: "inherit" }}
                             >
                               <option value="student">Student</option>
                               <option value="faculty">Faculty</option>
@@ -190,8 +178,7 @@ export default function AdminPage() {
             </section>
           </>
         )}
-      </div>
-    </main>
+    </AppShell>
   );
 }
 
@@ -202,28 +189,30 @@ function Status({ value }) {
 
 function pill(role) {
   const tones = {
-    admin: { background: "#171612", color: "#F4F1EA" },
-    faculty: { background: "#E7F0EA", color: "#0B6B60" },
-    student: { background: "#F3E6DC", color: "#8A4B12" },
+    admin: { background: "var(--u-ink)", color: "var(--u-paper)" },
+    faculty: { background: "var(--u-green-bg)", color: "var(--u-green)" },
+    student: { background: "var(--u-soft)", color: "var(--u-soft-ink)" },
   };
-  return { display: "inline-flex", alignItems: "center", borderRadius: 99, padding: "4px 10px", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", ...(tones[role] || tones.student) };
+  return { display: "inline-flex", alignItems: "center", borderRadius: 99, padding: "4px 10px", fontSize: 13, fontWeight: 600, textTransform: "capitalize", ...(tones[role] || tones.student) };
 }
 
-const card = { background: "#FAF9F6", borderRadius: 18, padding: "16px 18px", boxShadow: "0 18px 40px -30px rgba(40,34,24,.45)" };
-const table = { width: "100%", borderCollapse: "collapse" };
-const th = { textAlign: "left", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "#8A8175", padding: "14px 14px 10px", fontWeight: 700 };
-const td = { padding: "12px 14px", borderTop: "1px solid #EFEAE3", fontSize: 14, verticalAlign: "middle" };
-const sub = { display: "block", marginTop: 2, color: "#8A8175", fontSize: 12, fontWeight: 500 };
+const card = { background: "var(--u-paper)", border: "1px solid var(--u-line)", borderRadius: 14, padding: "16px 18px" };
+const table = { width: "100%", borderCollapse: "collapse", minWidth: 620 };
+const th = { textAlign: "left", fontSize: 13, color: "var(--u-muted)", padding: "14px 14px 10px", fontWeight: 600 };
+const td = { padding: "12px 14px", borderTop: "1px solid var(--u-line)", fontSize: 14, verticalAlign: "middle" };
+const sub = { display: "block", marginTop: 2, color: "var(--u-muted)", fontSize: 12, fontWeight: 400 };
 
 function tabBtn(on) {
   return {
-    border: "none",
-    borderRadius: 999,
-    padding: "8px 14px",
+    border: `1px solid ${on ? "var(--u-blue)" : "var(--u-line2)"}`,
+    borderRadius: 10,
+    minHeight: 44,
+    padding: "0 16px",
     cursor: "pointer",
-    fontWeight: 700,
-    fontSize: 13,
-    background: on ? "#171612" : "transparent",
-    color: on ? "#F4F1EA" : "#5C564E",
+    fontWeight: 600,
+    fontSize: 14,
+    fontFamily: "inherit",
+    background: on ? "var(--u-soft)" : "var(--u-paper)",
+    color: on ? "var(--u-soft-ink)" : "var(--u-ink)",
   };
 }

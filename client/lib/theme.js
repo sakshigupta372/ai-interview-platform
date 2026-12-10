@@ -2,34 +2,18 @@
 
 import { useEffect, useState } from "react";
 
-export const LIGHT = {
-  ink: "#0E1A3A",
-  ink2: "#36405F",
-  muted: "#596079",
-  line: "#E3E5F1",
-  bg: "#FBFAF7",
-  paper: "#FFFFFF",
-  accent: "#4A3DF0",
-  accentBg: "#ECEBFE",
-  accentLine: "#DCE0FA",
-  warn: "#B4690E",
-  bad: "#C62A2F",
-  nav: "rgba(251,250,247,0.88)",
-};
-
-export const DARK = {
-  ink: "#F3E9DC",
-  ink2: "#D9CBB7",
-  muted: "#B7A898",
-  line: "rgba(243,233,220,0.14)",
-  bg: "#1C1713",
-  paper: "#2A231C",
-  accent: "#A8B0FF",
-  accentBg: "rgba(142,155,255,0.14)",
-  accentLine: "rgba(142,155,255,0.32)",
-  warn: "#E39A3B",
-  bad: "#FF8A80",
-  nav: "rgba(28,23,19,0.92)",
+export const TOKENS = {
+  ink: "var(--u-ink)",
+  ink2: "var(--u-ink2)",
+  muted: "var(--u-muted)",
+  line: "var(--u-line)",
+  bg: "var(--u-bg)",
+  paper: "var(--u-paper)",
+  accent: "var(--u-blue)",
+  accentBg: "var(--u-soft)",
+  accentLine: "var(--u-line2)",
+  warn: "var(--u-amber)",
+  bad: "var(--u-red)",
 };
 
 export function readDark() {
@@ -50,15 +34,9 @@ export function toggleTheme() {
   applyTheme(!readDark());
 }
 
+// Colors are CSS variables, so light and dark switch without a re-render.
 export function useTheme() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    const read = () => setDark(readDark());
-    read();
-    window.addEventListener("nexus-theme", read);
-    return () => window.removeEventListener("nexus-theme", read);
-  }, []);
-  return dark ? DARK : LIGHT;
+  return TOKENS;
 }
 
 export function useDark() {

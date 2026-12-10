@@ -64,7 +64,7 @@ Requirements:
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const client = getAI(userApiKey);
-      const response = await generateContentWithFallback(client, prompt);
+      const response = await generateContentWithFallback(client, prompt, { json: true });
 
       let textData = response.text || "";
       if (typeof response.text === "function") textData = response.text();
