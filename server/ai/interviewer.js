@@ -1,5 +1,5 @@
 // Who the candidate is talking to. Keep the name in step with client/lib/persona.js.
-const NAME = "Neha";
+const NAME = "Sakshi";
 
 // `role` is the description the client sends, which names the interview type.
 function interviewerProfile(role, language = "English") {

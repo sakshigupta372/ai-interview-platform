@@ -9,7 +9,7 @@ export function toneLabel(persona) {
 }
 
 // Keep the name in step with server/ai/interviewer.js.
-export const INTERVIEWER_NAME = "Neha";
+export const INTERVIEWER_NAME = "Sakshi";
 
 export function interviewerJobTitle(interviewType) {
   return interviewType === "HR & Culture" ? "HR Manager" : "Senior Engineer";
