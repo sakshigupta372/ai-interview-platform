@@ -1,6 +1,6 @@
-// Interviewer voice plays MP3 (same-origin /api/speak).
-// Chrome speechSynthesis is fire-and-forget only — it was hanging
-// the fallback when `speaking` stayed true with no audio.
+// Interviewer voice: a "Natural" browser voice when there is one (Microsoft
+// Edge), otherwise MP3 from same-origin /api/speak. speechSynthesis can hang
+// with no audio, so every utterance is guarded by timeouts.
 
 export const EL_KEY = "nexus_elevenlabs_key";
 export function loadElevenLabsKey() {
@@ -28,9 +28,9 @@ let voiceRate = 1;
 const audioCache = new Map();
 
 const ACKS = {
-  English: ["Okay.", "Got it.", "Alright."],
-  Hindi: ["Theek hai.", "Achha.", "Chalo."],
-  Hinglish: ["Okay.", "Achha.", "Chalo."],
+  English: ["Mm-hmm.", "Hmm.", "Right."],
+  Hindi: ["हम्म।", "अच्छा।"],
+  Hinglish: ["Hmm.", "Achha."],
 };
 
 function ackList(language) {
@@ -127,6 +127,50 @@ function ensureAudioContext() {
   }
 }
 
+function findNaturalVoice(language) {
+  const voices = window.speechSynthesis?.getVoices() || [];
+  const natural = voices.filter((v) => /natural/i.test(v.name));
+  const langs = language === "Hindi" ? ["hi"] : ["en-in", "en-gb", "en-us"];
+  const preferred = language === "Hindi" ? /swara/i : /neerja/i;
+  for (const code of langs) {
+    const matches = natural.filter((v) => v.lang.toLowerCase().startsWith(code));
+    if (matches.length) return matches.find((v) => preferred.test(v.name)) || matches[0];
+  }
+  return null;
+}
+
+/** Speaks with a natural browser voice. Resolves false so the caller can fall back to MP3. */
+function speakNatural(text, language) {
+  if (typeof window === "undefined" || !window.speechSynthesis) return Promise.resolve(false);
+  const voice = findNaturalVoice(language);
+  if (!voice) return Promise.resolve(false);
+  const synth = window.speechSynthesis;
+  return new Promise((resolve) => {
+    let done = false;
+    let startTimer = null;
+    let endTimer = null;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(startTimer);
+      clearTimeout(endTimer);
+      resolve(ok);
+    };
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.rate = voiceRate;
+    u.onstart = () => clearTimeout(startTimer);
+    u.onend = () => finish(true);
+    // Being cancelled is deliberate, so it must not trigger the fallback voice.
+    u.onerror = (e) => finish(e.error === "interrupted" || e.error === "canceled");
+    startTimer = setTimeout(() => { finish(false); synth.cancel(); }, 4000);
+    endTimer = setTimeout(() => { finish(true); synth.cancel(); }, 6000 + text.length * 130);
+    synth.resume();
+    synth.speak(u);
+  });
+}
+
 /** Must run inside a click. Unlocks HTMLAudio + WebAudio. */
 export function unlockSpeech() {
   if (typeof window === "undefined") return;
@@ -141,7 +185,10 @@ export function unlockSpeech() {
       if (p?.then) p.then(() => { try { el.pause(); } catch {} }).catch(() => {});
     } catch {}
   }
-  try { window.speechSynthesis?.resume(); } catch {}
+  try {
+    window.speechSynthesis?.getVoices(); // voices load lazily; ask early
+    window.speechSynthesis?.resume();
+  } catch {}
   return ctx;
 }
 
@@ -192,6 +239,10 @@ export function playAck(language = "English") {
   const phrases = ackList(language);
   const phrase = phrases[Math.floor(Math.random() * phrases.length)];
   const key = `${language}|${phrase}`;
+  if (typeof window !== "undefined" && findNaturalVoice(language)) {
+    chainPlay(() => speakNatural(phrase, language));
+    return;
+  }
   const cached = audioCache.get(key);
   if (cached) {
     chainPlay(() => playViaElement(cached));
@@ -209,6 +260,8 @@ export function enqueueSpeak(text, language = "English", { onStart, onEnd } = {}
     if (g !== chainGen) return;
     onStart?.();
     try {
+      if (await speakNatural(cleaned, language)) return;
+      if (g !== chainGen) return;
       const buf = await fetchSpeech(cleaned, language);
       if (g !== chainGen) return;
       let ok = await playViaElement(buf);
@@ -356,6 +409,12 @@ export async function speak(text, _persona, _elevenLabsKey, { onStart, onEnd } =
   const stillMine = () => gen === speakGen;
 
   try {
+    try { window.speechSynthesis?.cancel(); } catch {}
+    if (await speakNatural(cleaned, language)) {
+      if (stillMine()) onEnd?.();
+      return true;
+    }
+    if (!stillMine()) return;
     const buf = await fetchSpeech(cleaned, language);
     if (!stillMine()) return;
     let ok = await playViaElement(buf);

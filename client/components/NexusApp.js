@@ -94,6 +94,15 @@ async function readSSEStream(url, body, onChunk, onSession, onDone, onError, get
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
+/** What the interviewer says after the last answer. */
+function closingLine(language, name) {
+  const first = String(name || "").trim().split(/\s+/)[0];
+  const who = first ? `, ${first}` : "";
+  if (language === "Hindi") return `बस, मेरी तरफ़ से इतना ही। धन्यवाद${who}, आपसे बात करके अच्छा लगा। आपका फ़ीडबैक स्क्रीन पर है।`;
+  if (language === "Hinglish") return `Okay, meri side se bas itna hi. Thanks${who}, aapse baat karke accha laga. Aapka feedback screen pe hai.`;
+  return `Okay, that's everything from my side. Thanks${who}, it was really nice talking with you. Your feedback's up on the screen.`;
+}
+
 export default function Home() {
   const { userId, isLoaded, getToken } = useAuth();
   const { user } = useUser();
@@ -767,6 +776,7 @@ export default function Home() {
           setResumeOffer(null);
           setFinalSummary(data.sessionSummary || data);
           setStage("debrief");
+          if (!isCodingRound) speak(closingLine(language, getCandidateName()));
         } else {
           toast.error("Could not finish evaluation. Try submit again.");
           setChatHistory(hist.slice(0, -1));
