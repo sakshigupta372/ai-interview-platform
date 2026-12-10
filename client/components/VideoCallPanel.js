@@ -3,11 +3,13 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Video, VideoOff, Mic, MicOff } from "lucide-react";
 import InterviewerAvatar from "@/components/InterviewerAvatar";
+import VideoAvatar from "@/components/VideoAvatar";
 import { loadCoach, sampleCoach } from "@/lib/cameraCoach";
 
 /**
  * Meet-style video-call panel for the interview room (Part 1).
- *  - AI interviewer tile: avatar + speaking animation (no real face — an AI avatar).
+ *  - AI interviewer tile: AI-generated video loops (idle / talking), with the
+ *    initial-letter avatar as fallback.
  *  - Self tile: the user's own webcam feed (camera off by default; one click to enable).
  * Camera stream is fully torn down when the panel unmounts (i.e. when the
  * interview stage ends) or when the user turns the camera off.
@@ -123,7 +125,11 @@ export default function VideoCallPanel({ persona, interviewer, isSpeaking, isLis
           justifyContent: "center",
         }}
       >
-        <InterviewerAvatar persona={persona} isSpeaking={isSpeaking} isListening={false} size={84} initials={interviewer?.[0]} />
+        <VideoAvatar
+          isSpeaking={isSpeaking}
+          name={interviewer}
+          fallback={<InterviewerAvatar persona={persona} isSpeaking={isSpeaking} isListening={false} size={84} initials={interviewer?.[0]} />}
+        />
         <div style={badge}>
           <span
             style={{
