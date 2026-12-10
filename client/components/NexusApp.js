@@ -7,7 +7,7 @@ import { getApiBase } from "@/lib/api";
 import { APP_NAME, loadResumeContext, saveResumeContext, saveActiveInterview, loadActiveInterview, clearActiveInterview } from "@/lib/brand";
 import { messagesFromSession } from "@/lib/resumeInterview";
 import { toast } from "@/lib/toast";
-import { speak as ttsSpeak, cancelSpeech, loadElevenLabsKey, saveElevenLabsKey, unlockSpeech, primeInterviewerVoice, setVoiceSpeed, loadVoiceSpeed, playAck, warmupAcks, flushSpokenSentences } from "@/lib/tts";
+import { speak as ttsSpeak, cancelSpeech, loadElevenLabsKey, saveElevenLabsKey, unlockSpeech, primeInterviewerVoice, setVoiceSpeed, loadVoiceSpeed, flushSpokenSentences } from "@/lib/tts";
 import { interviewerPromptRole } from "@/lib/persona";
 import { DeepgramSTT, loadDeepgramKey, saveDeepgramKey } from "@/lib/deepgramSTT";
 import LandingPage from "@/components/LandingPage";
@@ -273,6 +273,8 @@ export default function Home() {
 
   const startListening = async (clear = false) => {
     if (isRecording || isCodingRound) return;
+    cancelSpeech();
+    setIsAiSpeaking(false);
     unlockSpeech();
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -630,7 +632,6 @@ export default function Home() {
     setChatHistory([]);
     setStartError("");
     unlockSpeech();
-    if (!isCodingRound) warmupAcks(language);
     spokenUpTo.current = 0;
     const co = getCompany(company);
     const companyLabel = company === "Agnostic" ? "a tech company" : company;
@@ -647,7 +648,6 @@ export default function Home() {
         (chunk) => {
           accum += chunk;
           setStreamingText(accum);
-          if (!isCodingRound) speakStream(accum);
         },
         (sid) => {
           gotSession = true;
@@ -715,7 +715,7 @@ export default function Home() {
     if (isRecording) stopListening();
     cancelSpeech();
     unlockSpeech();
-    if (!isCodingRound) playAck(language);
+    setIsAiSpeaking(false);
     spokenUpTo.current = 0;
     clearInterval(timerRef.current);
     const hist = [...chatHistory, { role: "user", text: userAns }];
@@ -810,7 +810,6 @@ export default function Home() {
           accum += chunk;
           setStreamingText(accum);
           startEval();
-          if (!isCodingRound) speakStream(accum);
         },
         null,
         (fullQuestion) => {
