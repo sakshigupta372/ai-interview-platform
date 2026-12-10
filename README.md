@@ -9,72 +9,57 @@
 
 ## What is this?
 
-NEXUS.AI is a **production-grade, agentic AI interview simulation engine** powered by Google Gemini. It runs a full multi-agent pipeline to generate adaptive questions, evaluate your answers in real time, and build a neural profile of your strengths and weaknesses — across 5 progressively harder questions.
+NEXUS.AI is a mock interview platform. You talk to **Neha**, an AI interviewer who greets you, asks questions, reacts to what you actually said, and scores each answer. After 5 questions you get a report with your strengths, weaknesses and better answers.
 
-Users bring their own Gemini API key (BYOK), upload their resume for personalised questions, and choose between voice answers, text answers, or a full coding round with a Monaco code editor.
+It runs on open models through [Groq](https://groq.com). Sign in and start: there is no API key for users to paste.
 
 ---
 
 ## Key Features
 
-### 🧠 Multi-Agent AI Pipeline
-- **Agent 1 — Generator:** Creates a role-specific opening question, optionally tailored to the candidate's resume
-- **Agent 2 — Evaluator:** Scores your answer (0–10) with detailed feedback, detects strengths/weaknesses, and for coding rounds returns time & space complexity
-- **Agent 3 — Follow-up:** Generates the next adaptive question based on your score and target difficulty
+### 🙋 Neha, the AI interviewer
+- Introduces herself and opens with a warm greeting
+- Follows up on details from your answer instead of reading a fixed list
+- Reassures you and asks something easier if you get stuck
+- Says goodbye at the end of the interview
+- Senior Engineer in technical rounds, HR Manager in HR rounds, always labelled as AI on screen
 
-### 📄 Resume Upload & Personalised Questions
-- Upload your **PDF resume** on the setup screen
-- Gemini extracts your role, skills, experience, and projects
-- Every question is tailored to your actual background — not just the job title
-- The PDF is read once and never stored. The extracted summary (skills, projects) is kept in your browser so questions stay personalised
+### 🎤 Voice interview
+- Questions are spoken aloud. In **Microsoft Edge** Neha uses the natural voices (Neerja for English, Swara for Hindi); other browsers use a fallback voice
+- Answer by microphone or by typing
+- Languages: **English, Hindi, Hinglish**
+- Live **Detail** and **Confidence** meters while you answer
+- Optional webcam with eye-contact and posture hints
 
-### 💻 Coding Round Mode
-- Select **Coding Round** as the interview type
-- Full **Monaco Editor** (VS Code engine) replaces the text area
-- Language picker: JavaScript, Python, Java, C++, TypeScript, Go, Rust, C#
-- Evaluator grades correctness, code quality, time complexity, and space complexity
-- Adaptive follow-up problems based on your performance
+### 🎯 Targeted practice
+- Interview types: **Technical, HR & Culture, System Design, Coding Round**
+- Target a company (Google, Amazon, Meta, Microsoft and more) or practise generally
+- Interviewer style: strict, warm or casual
+- Paste a job description, or upload a PDF resume, to get questions about your own background
+- Save job applications and come back to them
 
-### 📥 PDF Report Export
-- After completing any interview, click **Download PDF Report**
-- Report includes every question, your answer, score, suggestions, ideal answer, and complexity metrics
-- Generated entirely client-side with jsPDF — no data leaves your browser
+### 📈 Adaptive difficulty and timer
+- Difficulty goes up or down based on your score
+- Timer modes: **Practice** (no timer), **Pressure** (2 minutes), **Rapid Fire** (30 seconds)
 
-### 📊 Score Progress Charts (Profile Page)
-- **Score Trend** — line chart of your average score across all sessions over time
-- **Top Weaknesses** — bar chart showing your most frequently detected weak areas
-- Charts appear automatically after 2+ sessions
+### 💻 Coding Round
+- Monaco editor (the VS Code engine) with JavaScript, Python, Java, C++, TypeScript, Go, Rust and C#
+- The AI reviews correctness, code quality and complexity. It does not run your code
+- Voice is off in this mode
 
-### 🎤 Full 2-Way Voice Mode
-- AI speaks every question aloud via **Web Speech Synthesis**
-- You respond via the **Microphone** button using Web Speech API
-- Real-time **Clarity** and **Confidence** meters update as you type or speak
-- Voice is disabled in Coding Round mode (code speaks for itself)
+### 📊 Reports and progress
+- Score, feedback and a stronger answer for every question
+- Download the report as a PDF
+- Interview history, score trend and recurring weaknesses on your profile
 
-### 🏢 Company & Persona Targeting
-- Target company: **Google, Amazon, Stripe** or Agnostic
-- Interviewer tone: **Harsh Tech Lead, Friendly HR, Chaotic Startup Founder**
-- Interview type: **Technical, HR & Culture, System Design, Coding Round**
+### 🧭 Mentor
+- Weakness analysis and a 4-week learning roadmap with project ideas
+- A coach that picks your biggest gap and gives you a drill question
+- Interview prep: likely questions with talking points, full answers and STAR format
 
-### ⏱️ Adaptive Difficulty + Timer
-- AI escalates or reduces difficulty dynamically based on your score
-- Timer modes: **Practice (no timer), Pressure (2 min), Rapid Fire (30s)**
-
-### 🔐 Clerk Authentication (BYOK Model)
-- Sign in via **Clerk** (Google / GitHub / Email)
-- Paste your own **Gemini API key** after login — zero platform rate limits
-- Key is stored in `sessionStorage` only — never sent to our database
-
-### 🧭 Nexus Mentor (V4)
-- Powered by your full interview history
-- **Weakness Analysis** — patterns, root causes, priority areas
-- **4-Week Learning Roadmap** — weekly topics, resources, and goals
-- **Recommended Projects** — with difficulty level and estimated weeks
-
-### 📋 Profile Dashboard
-- Full history of every session with expandable Q&A transcripts
-- Average score, peak difficulty, strengths and weaknesses per session
-- Per-question score dot visualisation
+### 🏫 Faculty desk
+- Faculty and admins can see students' practice activity and average scores
+- Admins can change account roles
 
 ---
 
@@ -82,183 +67,143 @@ Users bring their own Gemini API key (BYOK), upload their resume for personalise
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 16 (App Router, Turbopack) |
-| Styling | Vanilla CSS + Inline Styles |
+| Frontend | Next.js 16, React 19 |
 | Auth | Clerk |
-| AI Engine | Google Gemini (`gemini-2.5-flash`) |
-| Code Editor | Monaco Editor (`@monaco-editor/react`) |
-| Charts | Recharts |
-| PDF Export | jsPDF (client-side) |
-| Backend | Node.js + Express.js |
-| File Parsing | Multer + pdf-parse |
+| Backend | Node.js, Express 5 |
 | Database | MongoDB (Mongoose) |
-| Animations | Framer Motion |
-| Voice | Web Speech API + SpeechSynthesis |
-| Deployment | Vercel (frontend) + Render (backend) + MongoDB Atlas |
+| AI | Groq: `openai/gpt-oss-120b`, falling back to `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` |
+| Voice | Browser speech synthesis, with Google Translate audio as fallback |
+| Code editor | Monaco |
+| Charts and PDF | Recharts, jsPDF |
+| Deployment | Vercel (frontend), Render (backend), MongoDB Atlas |
+
+The project was first built on Google Gemini and later moved to Groq. All AI calls go through [`server/ai/llm.js`](server/ai/llm.js), so changing provider mostly means changing that file.
 
 ---
 
 ## Architecture
 
 ```
-User Browser
-  ↓  Clerk Auth Gate
-  ↓  Gemini API Key Gate (BYOK)
-  ↓  Resume Upload (optional PDF → /resume/parse)
-Vercel → Next.js Frontend
-  ↓  axios POST
-Render → Express Backend
-  ├── Agent 1: generateQuestion()     ← Gemini  (uses resumeContext if provided)
-  ├── Agent 2: evaluateAnswer()       ← Gemini  (code-aware for Coding Round)
-  ├── Agent 3: generateFollowUp()     ← Gemini  (adaptive difficulty)
-  └── Resume:  extractResumeContext() ← Gemini  (pdf-parse → structured profile)
-  ↓
-MongoDB Atlas → Sessions Collection
+Browser (Next.js)
+   │  Clerk session token
+   ▼
+Express API ──► MongoDB
+   │
+   ├── ai/llm.js           opening question
+   ├── ai/evaluate.js      scores each answer
+   ├── ai/followUp.js      follow-up question
+   ├── ai/resumeParser.js  resume → profile
+   └── ai/mentor.js, coach.js, prep.js
+         │
+         ▼
+       Groq API
 ```
+
+An interview goes like this: start → Neha asks → you answer → the answer is scored and the difficulty adjusts → follow-up. After 5 answers you get your report.
 
 ---
 
 ## Pages
 
-| Route | Description |
+| Route | What it does |
 |---|---|
-| `/` | Main interview simulator — setup, live interview, dashboard |
-| `/profile` | Full session history, score charts, weakness trends |
-| `/mentor` | AI career mentor — weakness analysis, roadmap, project ideas |
+| `/` | Home |
+| `/interview` | Set up and run an interview |
+| `/report` | Results of the interview |
+| `/profile` | History and progress |
+| `/mentor` | Roadmap, coach and interview prep |
+| `/settings` | Theme, voice speed, account |
+| `/admin` | Faculty desk |
 
 ---
 
 ## Running Locally
 
-### Prerequisites
-- Node.js 18+
-- A free [Gemini API key](https://aistudio.google.com/app/apikey)
-- A free [Clerk account](https://clerk.com)
-- MongoDB Atlas connection string (or local `mongod`)
+### You need
+- Node.js 18 or newer
+- A free [Groq API key](https://console.groq.com/keys)
+- A free [Clerk](https://clerk.com) app
+- MongoDB, either local or [Atlas](https://cloud.mongodb.com)
 
-### Backend
+### 1. Install
+
 ```bash
-cd server
 npm install
+npm install --prefix server
+npm install --prefix client
 ```
 
-Create `server/.env`:
+### 2. Configure
+
+`server/.env`:
 ```env
-MONGO_URI=mongodb://localhost:27017/nexus-ai
+MONGO_URI=mongodb://127.0.0.1:27017/ai-interview-platform
 PORT=5000
 FRONTEND_URL=http://localhost:3000
+CLERK_SECRET_KEY=sk_test_...
+GROQ_API_KEY=gsk_...
 ```
 
-```bash
-node index.js
-# → Server running on port 5000
-# → MongoDB Successfully Connected!
-```
-
-### Frontend
-```bash
-cd client
-npm install
-```
-
-Create `client/.env.local`:
+`client/.env.local`:
 ```env
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 CLERK_SECRET_KEY=sk_test_...
 NEXT_PUBLIC_API_URL=http://localhost:5000
 ```
 
+### 3. Run
+
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+This starts both the backend and the frontend. Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## Environment Variables
+## Optional Settings (backend)
 
-### Frontend (`client/.env.local`)
-```env
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=   # from Clerk dashboard
-CLERK_SECRET_KEY=                    # from Clerk dashboard
-NEXT_PUBLIC_API_URL=                 # https://your-backend.onrender.com
-```
-
-### Backend (`server/.env`)
-```env
-MONGO_URI=       # MongoDB Atlas connection string
-PORT=5000
-FRONTEND_URL=    # https://your-app.vercel.app
-CLERK_SECRET_KEY=   # same Clerk app as the frontend; the API verifies session tokens with it
-ALLOWED_ORIGINS=    # optional, comma-separated extra browser origins (custom domain, previews)
-```
+| Variable | What it does |
+|---|---|
+| `FREE_INTERVIEW_LIMIT` | Interviews each user can run (default 3) |
+| `ADMIN_CLERK_IDS` | Comma-separated emails or Clerk user ids that can open `/admin` |
+| `ALLOWED_ORIGINS` | Extra browser origins allowed to call the API |
 
 ---
 
 ## Deployment
 
-| Service | Purpose | Cost |
-|---|---|---|
-| [Vercel](https://vercel.com) | Frontend hosting | Free |
-| [Render](https://render.com) | Backend hosting | Free |
-| [MongoDB Atlas](https://cloud.mongodb.com) | Cloud database | Free |
-| [Clerk](https://clerk.com) | Authentication | Free (10k MAU) |
+### Backend on Render
+1. New Web Service → connect the repo → set **Root Directory** to `server`
+2. Build command `npm install`, start command `npm start`, health check `/healthz`
+3. Set `NODE_ENV=production`, `MONGO_URI`, `CLERK_SECRET_KEY`, `GROQ_API_KEY` and `FRONTEND_URL` (your Vercel URL)
 
-**Total: $0/month**
+### Frontend on Vercel
+1. Import the repo → set **Root Directory** to `client`
+2. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `NEXT_PUBLIC_API_URL` (your Render URL)
+3. Deploy
 
-### Vercel Setup
-1. Import repo → set **Root Directory** to `client`
-2. Add environment variables:
-   - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-   - `CLERK_SECRET_KEY`
-   - `NEXT_PUBLIC_API_URL` → your Render backend URL
-3. Push to `main` — Vercel auto-deploys
-
-### Render Setup
-1. New Web Service → connect repo → set **Root Directory** to `server`
-2. Build command: `npm install`
-3. Start command: `node index.js`
-4. Add environment variables:
-   - `MONGO_URI`
-   - `PORT=5000`
-   - `FRONTEND_URL` → your Vercel app URL
-   - `CLERK_SECRET_KEY` → from the Clerk dashboard (required, the API rejects authenticated calls without it)
-
-### Clerk Setup
-- Go to **Clerk Dashboard → your app → Domains**
-- Add your Vercel domain (e.g. `your-app.vercel.app`) as an allowed origin
+### Clerk
+Add your Vercel domain under **Domains** in the Clerk dashboard.
 
 ---
 
 ## Project Structure
 
 ```
-nexus-ai/
-├── client/                      # Next.js frontend (Vercel)
-│   ├── app/
-│   │   ├── page.js              # Main interview simulator
-│   │   ├── profile/page.js      # Session history + charts
-│   │   └── mentor/page.js       # Nexus mentor (V4)
-│   └── components/
-│       └── CodeEditor.js        # Monaco editor wrapper
-│
-└── server/                      # Express backend (Render)
-    ├── index.js                 # App entry, CORS, routes
-    ├── db.js                    # MongoDB connection
-    ├── routes/
-    │   ├── interview.js         # /interview — start, answer, history
-    │   ├── mentor.js            # /mentor — career plan generation
-    │   └── resume.js            # /resume/parse — PDF upload & extraction
-    ├── ai/
-    │   ├── llm.js               # Agent 1 — question generator
-    │   ├── evaluate.js          # Agent 2 — answer evaluator
-    │   ├── followUp.js          # Agent 3 — adaptive follow-up
-    │   └── resumeParser.js      # Resume context extractor
-    ├── models/
-    │   └── session.model.js     # Mongoose session schema
-    └── services/
-        └── session.js           # Session CRUD helpers
+client/                 Next.js frontend
+├── app/                pages
+├── components/         interview room, setup, report, video panel
+└── lib/                voice, interviewer persona, API helpers
+
+server/                 Express backend
+├── index.js            entry point, CORS, rate limits
+├── db.js               MongoDB connection
+├── routes/             API endpoints
+├── services/           sessions, quotas, mentor stats, PDF text
+├── models/             Session, User, Goal, PrepSet, Roadmap
+├── middleware/         auth, rate limiting
+└── ai/                 prompts and the Groq client
 ```
 
 ---
