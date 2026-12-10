@@ -8,12 +8,16 @@ export function toneLabel(persona) {
   return TONES.find((t) => t.id === persona)?.label || "Professional";
 }
 
+// Keep the name in step with server/ai/interviewer.js.
+export const INTERVIEWER_NAME = "Neha";
+
+export function interviewerJobTitle(interviewType) {
+  return interviewType === "HR & Culture" ? "HR Manager" : "Senior Engineer";
+}
+
 export function interviewerTitle(company, interviewType) {
-  const co = !company || company === "Agnostic" ? "" : company;
-  const round = interviewType === "HR & Culture" ? "HR"
-    : interviewType === "Coding Round" ? "Coding"
-    : interviewType;
-  return co ? `${co} ${round} Interviewer` : `${round} Interviewer`;
+  const co = !company || company === "Agnostic" ? "" : ` at ${company}`;
+  return `${INTERVIEWER_NAME}, ${interviewerJobTitle(interviewType)}${co}`;
 }
 
 export function interviewerPromptRole(persona, interviewType, companyLabel, tagline, role) {

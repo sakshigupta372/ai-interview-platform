@@ -9,7 +9,7 @@ const PERSONAS = {
 
 const BAR_HEIGHTS = [6, 12, 8, 14, 7, 11, 5];
 
-export default function InterviewerAvatar({ persona, isSpeaking, isListening, size = 44 }) {
+export default function InterviewerAvatar({ persona, isSpeaking, isListening, size = 44, initials }) {
   const p = PERSONAS[persona] || PERSONAS["Harsh Tech Lead"];
 
   return (
@@ -38,7 +38,7 @@ export default function InterviewerAvatar({ persona, isSpeaking, isListening, si
         {/* Initials — hidden when speaking (replaced by bars) */}
         {!isSpeaking && (
           <span style={{ fontSize: size * 0.29, fontWeight: 800, color: p.color, letterSpacing: 0 }}>
-            {p.initials}
+            {initials || p.initials}
           </span>
         )}
 

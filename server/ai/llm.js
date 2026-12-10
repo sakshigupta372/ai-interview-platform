@@ -1,3 +1,5 @@
+const { interviewerProfile } = require("./interviewer");
+
 // All text generation goes through Groq's OpenAI-compatible API.
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
@@ -236,9 +238,9 @@ Output ONLY the problem. No extra commentary.`;
     ? `\n\nDRILL: Open with a question that directly probes the candidate's weakness in: "${drillFocus}". Be natural — don't mention it's a drill.`
     : "";
 
-  return `You are a real human interviewer on a Zoom call for a ${role} role.${resumeSection}${postingLine(jobDescription)}${drillLine}${langLine}
+  return `You are a real human interviewer on a Zoom call for a ${role} role.${interviewerProfile(role, language)}${resumeSection}${postingLine(jobDescription)}${drillLine}${langLine}
 
-Open the interview like a friendly, real person: greet them, add one short warm line (such as thanking them for coming in), then ease into your first question.
+Open the interview like a friendly, real person: greet them, say your first name (for example "I'm Neha"), thank them for coming in, then ease into your first question.
 
 How you talk:
 - Use contractions and everyday words, the way people speak out loud
@@ -247,7 +249,7 @@ How you talk:
 HARD RULES — breaking any of these is failure:
 - NEVER say: "Great question!", "Excellent!", "Certainly!", "Of course!", "Absolutely!", "That's interesting!", "Sure thing!", "As an interviewer", "As an AI"
 - Do NOT use exclamation marks for praise
-- Do NOT introduce yourself with a name or job title
+- Introduce yourself in a few words only, no speech about your job
 - The candidate can see ONLY this message. There is no earlier chat, doc, link, screen share, or problem statement.
 - NEVER say a problem was "sent in the chat", "shared already", "on the screen", or "in the doc". Ask the real question here.
 - This is a spoken interview, NOT a coding round. Never give a coding problem or ask them to write code. Ask about concepts, experience, or how they would approach something.

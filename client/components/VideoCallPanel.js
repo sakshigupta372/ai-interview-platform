@@ -15,7 +15,7 @@ import { loadCoach, sampleCoach } from "@/lib/cameraCoach";
  * Part 2 (future): replace the AI tile with a full 3D talking avatar (lip-synced,
  * dressed in the user's college uniform). See memory part2-3d-avatar.
  */
-export default function VideoCallPanel({ persona, isSpeaking, isListening, label = "You" }) {
+export default function VideoCallPanel({ persona, interviewer, isSpeaking, isListening, label = "You" }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [cameraOn, setCameraOn] = useState(false);
@@ -123,7 +123,7 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
           justifyContent: "center",
         }}
       >
-        <InterviewerAvatar persona={persona} isSpeaking={isSpeaking} isListening={false} size={84} />
+        <InterviewerAvatar persona={persona} isSpeaking={isSpeaking} isListening={false} size={84} initials={interviewer?.[0]} />
         <div style={badge}>
           <span
             style={{
@@ -131,7 +131,7 @@ export default function VideoCallPanel({ persona, isSpeaking, isListening, label
               background: isSpeaking ? "#4ade80" : "#9AA0B8",
             }}
           />
-          AI Interviewer
+          {interviewer ? `${interviewer} · AI` : "AI Interviewer"}
         </div>
         {isSpeaking && (
           <div style={{ ...badge, left: "auto", right: 8, background: "rgba(74, 222, 128, 0.22)", color: "#bbf7d0" }}>

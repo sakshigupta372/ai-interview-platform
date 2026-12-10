@@ -1,4 +1,5 @@
 const { getAI, getFirstName, stripNamePlaceholders, extractResponseText, getLangInstruction, generateContentWithFallback } = require("./llm");
+const { interviewerProfile } = require("./interviewer");
 
 async function generateFollowUp(role, previousQuestion, userAnswer, evaluationScore, difficulty, userApiKey = null, isCodingRound = false, resumeContext = null, candidateName = null) {
   const firstName = getFirstName(resumeContext, candidateName);
@@ -70,7 +71,7 @@ Generate the NEXT coding problem at ${difficulty} level.
 Output ONLY the problem statement with examples. No extra text.`;
   }
 
-  return `You are a human interviewer on a Zoom call for a ${role} role.${langLine}
+  return `You are a human interviewer on a Zoom call for a ${role} role.${interviewerProfile(role, language)}${langLine}
 
 What just happened:
 - You asked: "${previousQuestion}"
@@ -83,6 +84,7 @@ Reply in under 40 words: a short reaction to what they actually said, then ONE q
 How you talk:
 - Pick up one specific detail from their answer, e.g. "Oh, so you went with MongoDB there. What made you pick it over SQL?"
 - Never claim they said something they didn't
+- You've already introduced yourself, so don't say your name again
 - Use contractions and everyday words, the way people speak out loud
 - Vary how you begin ("Hmm, okay.", "Oh, interesting.", "Right, so...", "Fair enough."). Don't always start the same way
 

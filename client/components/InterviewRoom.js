@@ -6,7 +6,7 @@ import { Mic, Square, Volume2 } from "lucide-react";
 import { Logo } from "@/components/AppShell";
 import VideoCallPanel from "@/components/VideoCallPanel";
 import { QUESTIONS_PER_INTERVIEW, questionNumberFromChat } from "@/lib/resumeInterview";
-import { interviewerTitle, toneLabel } from "@/lib/persona";
+import { INTERVIEWER_NAME, interviewerJobTitle, interviewerTitle, toneLabel } from "@/lib/persona";
 
 const CodeEditor = dynamic(() => import("@/components/CodeEditor"), { ssr: false });
 
@@ -91,7 +91,7 @@ export default function InterviewRoom({
 
       <main className="ui-room">
         <div className="ui-stack" style={{ gap: 16, minWidth: 0 }}>
-          <VideoCallPanel persona={persona} isSpeaking={isAiSpeaking} isListening={isRecording} label={candidateName || "You"} />
+          <VideoCallPanel persona={persona} interviewer={`${INTERVIEWER_NAME}, ${interviewerJobTitle(interviewType)}`} isSpeaking={isAiSpeaking} isListening={isRecording} label={candidateName || "You"} />
 
           <section className="ui-card ui-stack" aria-live="polite">
             <div className="ui-row">
