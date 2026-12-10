@@ -1,6 +1,5 @@
 import { SignIn } from "@clerk/nextjs";
 import { Logo } from "@/components/AppShell";
-import "@/app/landing.css";
 
 export const metadata = { title: "Log in" };
 

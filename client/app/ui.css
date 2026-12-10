@@ -142,3 +142,6 @@ html[data-theme="dark"] .ui a { color: var(--u-soft-ink); }
   .ui-question { font-size: 18px; }
   .ui textarea.ui-input { font-size: 16px; }
 }
+
+/* Log in and sign up */
+.ui-auth { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; }
