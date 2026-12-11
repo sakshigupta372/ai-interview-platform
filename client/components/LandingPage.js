@@ -705,51 +705,51 @@ export default function LandingPage({ onStart, userId, isLoaded, resumeOffer, on
         </div>
       </section>
 
-      <section className="cta cta-slim" id="start">
-        <div className="wrap">
-          <div className="cta-box cta-dark rv">
-            <div className="dash-glow" aria-hidden="true" />
-            <p className="cta-k">Ready when you are</p>
-            <h2 className="disp">Sit your first mock interview tonight.</h2>
-            <p className="lead" style={{ margin: "14px auto 0" }}>About 15 minutes, out loud, with scored feedback at the end. Free interviews for a new account, no card needed.</p>
-            <div className="ctas" style={{ justifyContent: "center" }}>
-              <button type="button" className="btn btn-p" onClick={() => start()}>
-                Start free — no card needed
-                <Arrow />
-              </button>
+      <footer className="ftr">
+        <div className="wrap ftr-in">
+          <div className="ftr-cta">
+            <div>
+              <h2>Your next interview starts here.</h2>
+              <p>Practise out loud with Jojo and get a score on every answer.</p>
             </div>
+            <button type="button" onClick={() => start()}>Start free interview <Arrow /></button>
           </div>
-        </div>
-      </section>
 
-      <footer className="foot foot-slim">
-        <div className="wrap">
-          <div className="ft-slim">
-            <a className="logo" href="#top">
-              <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true">
-                <rect x="1" y="1" width="28" height="28" rx="9" fill="#FFFFFF"></rect>
-                <path d="M10 20.5V9.5l10 11V9.5" stroke="#0E1A3A" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round"></path>
-                <circle cx="20" cy="9.5" r="2.6" fill="#4A3DF0" stroke="#fff" strokeWidth="1.2"></circle>
-              </svg>
-              <span>NEXUS<b>.AI</b></span>
-            </a>
-            <nav aria-label="Footer">
+          <div className="ftr-cols">
+            <div className="ftr-brand">
+              <a href="#top" aria-label="NEXUS.AI home">NEXUS<b>.AI</b></a>
+              <p>AI mock interviews for placements, in English, Hindi and Hinglish.</p>
+            </div>
+            <nav aria-label="Practice">
+              <strong>Practice</strong>
+              {[["Technical", "Technical round"], ["HR & Culture", "HR round"], ["System Design", "System design"], ["Coding Round", "Coding round"]].map(([type, label]) => (
+                <button type="button" key={type} onClick={() => start(type)}>{label}</button>
+              ))}
+            </nav>
+            <nav aria-label="Explore">
+              <strong>Explore</strong>
               <a href="#how">How it works</a>
-              <a href="#practice">Interview rounds</a>
               <a href="#usecases">Use cases</a>
               <a href="#audience">Who it&apos;s for</a>
               <a href="#compare">Compare</a>
               <a href="#faq">FAQ</a>
+            </nav>
+            <nav aria-label="Your account">
+              <strong>Your account</strong>
               {isLoaded && !userId && (
                 <SignInButton mode="redirect">
-                  <button type="button" className="login">Log in</button>
+                  <button type="button">Log in</button>
                 </SignInButton>
               )}
-              <button type="button" onClick={() => start()}>Start a mock interview</button>
+              <a href="/mentor">Mentor</a>
+              <a href="/profile">History</a>
+              <a href="/admin">Faculty desk</a>
             </nav>
           </div>
-          <div className="ft-bot">
+
+          <div className="ftr-bot">
             <span>© 2026 NEXUS.AI</span>
+            <a href="#top">Back to top ↑</a>
           </div>
         </div>
       </footer>

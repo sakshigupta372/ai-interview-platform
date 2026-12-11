@@ -994,3 +994,28 @@ html[data-theme="dark"] .nx {
 @media (prefers-reduced-motion: reduce) {
   .nx .aurora i, .nx .aurora span, .nx .ticker-track { animation: none; }
 }
+
+/* Footer: call to action box, link columns, bottom line. */
+.nx .ftr{background:var(--ink);color:#C5CAE2;padding:56px 0 32px}
+.nx .ftr-in{display:flex;flex-direction:column;gap:48px}
+.nx .ftr-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;padding:40px 44px;border-radius:24px;background:var(--indigo)}
+.nx .ftr-cta h2{margin:0;font-family:var(--font-manrope),sans-serif;font-weight:800;font-size:clamp(26px,3.4vw,38px);line-height:1.15;letter-spacing:-.025em;color:#fff}
+.nx .ftr-cta p{margin:10px 0 0;font-size:17px;color:#fff}
+.nx .ftr-cta button{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 28px;border:0;border-radius:12px;background:#fff;color:var(--ink);font-family:inherit;font-weight:600;font-size:16px;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.nx .ftr-cta button:hover{transform:translateY(-2px);box-shadow:0 14px 28px -14px rgba(0,0,0,.55)}
+.nx .ftr-cta .ic{width:17px;height:17px}
+.nx .ftr-cols{display:flex;flex-wrap:wrap;justify-content:space-between;gap:36px}
+.nx .ftr-brand{max-width:320px}
+.nx .ftr .ftr-brand a{font-family:var(--font-manrope),sans-serif;font-weight:800;font-size:24px;color:#fff;text-decoration:none}
+.nx .ftr-brand b{color:#A49BFF}
+.nx .ftr-brand p{margin-top:12px;font-size:15px;line-height:1.6}
+.nx .ftr nav{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:130px;font-size:15px}
+.nx .ftr nav strong{color:#fff}
+.nx .ftr nav a,.nx .ftr nav button,.nx .ftr-bot a{color:#C5CAE2;text-decoration:none;background:none;border:0;padding:0;font:inherit;cursor:pointer}
+.nx .ftr nav a:hover,.nx .ftr nav button:hover,.nx .ftr-bot a:hover{color:#fff}
+.nx .ftr-bot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding-top:22px;border-top:1px solid #2A3558;font-size:13.5px}
+.nx .ftr a:focus-visible,.nx .ftr button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media (max-width:560px){
+  .nx .ftr-cta{padding:28px 22px}
+  .nx .ftr-cta button{width:100%;justify-content:center}
+}
