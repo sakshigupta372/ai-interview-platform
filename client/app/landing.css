@@ -979,14 +979,17 @@ html[data-theme="dark"] .nx {
 @keyframes nx-ticker { to { transform: translateX(-50%); } }
 
 /* use cases */
-.nx .uc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
-.nx .uc-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
-.nx .uc-card:hover { transform: translateY(-6px); border-color: var(--indigo); box-shadow: 0 24px 40px -26px rgba(74,61,240,.6); }
-.nx .uc-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--indigo-t); color: var(--indigo); transition: transform .25s ease; }
-.nx .uc-card:hover .uc-icon { transform: rotate(-8deg) scale(1.08); }
-.nx .uc-card h3 { font-size: 18px; }
-.nx .uc-card p { color: var(--ink2); font-size: 15px; }
-.nx .uc-card .type-go { margin-top: auto; }
+.nx .uc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin-top: 22px; }
+.nx .uc-card { position: relative; display: flex; align-items: flex-start; gap: 13px; padding: 16px 38px 16px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.nx .uc-card:hover { transform: translateY(-3px); border-color: var(--indigo); box-shadow: 0 16px 28px -22px rgba(74,61,240,.6); }
+.nx .uc-icon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--indigo-t); color: var(--indigo); transition: background .2s ease, color .2s ease; }
+.nx .uc-card:hover .uc-icon { background: var(--indigo); color: #fff; }
+.nx .uc-card h3 { font-size: 15.5px; font-weight: 700; line-height: 1.35; }
+.nx .uc-card p { margin-top: 3px; color: var(--ink2); font-size: 13.5px; line-height: 1.45; }
+/* The arrow button covers the whole card, so a click anywhere starts that round. */
+.nx .uc-go { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: flex-end; padding: 17px 14px; background: none; border: 0; border-radius: inherit; color: var(--indigo); cursor: pointer; }
+.nx .uc-go .ic { width: 15px; height: 15px; transition: transform .2s ease; }
+.nx .uc-card:hover .uc-go .ic { transform: translateX(3px); }
 
 @media (prefers-reduced-motion: reduce) {
   .nx .aurora i, .nx .aurora span, .nx .ticker-track { animation: none; }

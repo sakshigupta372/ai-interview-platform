@@ -601,13 +601,15 @@ export default function LandingPage({ onStart, userId, isLoaded, resumeOffer, on
           <ul className="uc-grid rv">
             {USE_CASES.map(([Icon, title, body, type]) => (
               <li key={title} className="uc-card">
-                <span className="uc-icon"><Icon size={20} /></span>
-                <h3>{title}</h3>
-                <p>{body}</p>
+                <span className="uc-icon"><Icon size={18} /></span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                </div>
                 {type ? (
-                  <button type="button" className="type-go" onClick={() => start(type)}>Try this <Arrow /></button>
+                  <button type="button" className="uc-go" aria-label={`Try this: ${title}`} onClick={() => start(type)}><Arrow /></button>
                 ) : (
-                  <a className="type-go" href="/admin">Open the faculty desk <Arrow /></a>
+                  <a className="uc-go" aria-label="Open the faculty desk" href="/admin"><Arrow /></a>
                 )}
               </li>
             ))}
