@@ -50,11 +50,18 @@ async function markUsesPlatformKey(sessionId) {
 }
 
 async function updateCurrentQuestion(sessionId, currentQuestion) {
-  return await SessionModel.findOneAndUpdate(
-    { sessionId },
-    { currentQuestion: currentQuestion },
-    { returnDocument: 'after' }
-  );
+  const session = await SessionModel.findOne({ sessionId });
+  if (!session) return null;
+  session.previousQuestion = session.currentQuestion;
+  session.currentQuestion = currentQuestion;
+  return await session.save();
+}
+
+// The next question is generated while the last answer is still being scored, so
+// "current" may have moved on. Trust the client's choice only if we really asked it.
+function answeredQuestion(session, claimed) {
+  if (claimed && claimed === session.previousQuestion) return session.previousQuestion;
+  return session.currentQuestion;
 }
 
 async function endSession(sessionId) {
@@ -73,4 +80,4 @@ async function deleteSession(sessionId) {
   return await SessionModel.findOneAndDelete({ sessionId });
 }
 
-module.exports = { createSession, getSession, updateSessionData, updateCurrentQuestion, markUsesPlatformKey, endSession, getSessionsByUser, deleteSession };
+module.exports = { answeredQuestion, createSession, getSession, updateSessionData, updateCurrentQuestion, markUsesPlatformKey, endSession, getSessionsByUser, deleteSession };

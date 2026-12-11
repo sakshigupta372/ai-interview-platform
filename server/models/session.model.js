@@ -7,6 +7,7 @@ const SessionSchema = new mongoose.Schema({
   jobDescription: { type: String, default: "" },
   usesPlatformKey: { type: Boolean, default: false }, // Free interview billed to the server's AI key
   currentQuestion: { type: String },
+  previousQuestion: { type: String }, // The answer being scored may belong to this one
   currentDifficulty: { type: String, default: "Medium" }, // Dynamic difficulty tracking
   globalStrengths: [{ type: String }],
   globalWeaknesses: [{ type: String }],

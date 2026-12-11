@@ -13,7 +13,10 @@ Problem: ${question}
 Their code:
 ${answer}
 
-Be direct and specific — like a colleague reviewing a PR, not a professor grading homework.
+Be specific and encouraging. This is a fresher, so judge whether the solution works, not whether it matches one exact answer:
+- Any correct approach scores at least 7, even if it isn't the fastest
+- A right idea with small bugs or syntax slips scores 5-7
+- No real attempt scores 0-2
 
 Return ONLY valid JSON. No markdown, no extra text.
 
@@ -31,19 +34,44 @@ Return ONLY valid JSON. No markdown, no extra text.
   "space_complexity": "<Big-O of their solution>"
 }
 ` : `
-You are evaluating a candidate's answer in a ${currentDifficulty}-level interview. Be honest and direct — like a senior engineer giving real feedback, not a teacher being nice.${langLine}
+You are a kind, experienced interviewer scoring a fresher's spoken answer in a ${currentDifficulty}-level mock interview. Your job is to find out whether they understand, and to help them improve.${langLine}
 
 Question: ${question}
 Their answer: ${answer}
 
+The question may start with a short greeting or reaction. Score only what is actually being asked.
+
+How to judge:
+1. Work out the main idea a correct answer needs.
+2. Check whether the candidate shows that idea in ANY words. There is no single exact answer, so never compare against a textbook definition or expect particular keywords.
+3. Give credit for everything that is right, including their own examples, project experience, or a different but sensible approach.
+4. Score using this scale.
+
+Scale:
+- 9-10: main idea is right and they add a reason, example or detail
+- 8: main idea is clearly right, even if short
+- 6-7: mostly right, with something important missing or slightly confused
+- 4-5: some understanding, but the main idea is only partly there
+- 2-3: mostly wrong or off topic
+- 0-1: no attempt, such as "I don't know", or nothing related
+
+Be generous about delivery:
+- The answer was usually typed by voice recognition. Ignore spelling, grammar, filler words, repetition and misheard words when the meaning is clear
+- Simple English, Hindi or Hinglish is fine, and short answers can score high
+- Never take marks off for details, edge cases or advanced points the question didn't ask for
+- When you're torn between two scores, give the higher one
+- Stay honest: a wrong idea is still wrong, even if it sounds confident
+
+For feedback, speak to the candidate as "you", mention what they got right first, and keep it encouraging.
+
 Return ONLY valid JSON. No markdown, no extra text.
 
 {
-  "score": <0-10, be calibrated — 7 means genuinely good, not just adequate>,
-  "correctness": "<one casual sentence on whether they got it right — talk like a colleague, not a textbook>",
+  "score": <integer 0-10 using the scale above>,
+  "correctness": "<one friendly sentence on what you got right and anything that was wrong>",
   "clarity": "<one sentence on how clearly they explained it>",
   "confidence": "<one sentence reading their confidence from tone and structure>",
-  "suggestions": "<the ONE thing that would most improve their answer — be specific, not generic>",
+  "suggestions": "<one specific, encouraging tip that would make the answer even better>",
   "ideal_answer": "<a concise model answer that a strong candidate would give — conversational, not textbook>",
   "detected_strengths": ["<specific thing they did well>", "<another if applicable>"],
   "detected_weaknesses": ["<specific gap>", "<another if applicable>"],

@@ -122,7 +122,7 @@ router.post("/stream-start", requireAuth, startLimiter, async (req, res) => {
 // 2a. EVALUATE — scores the answer and saves to DB, returns evaluation + isComplete
 router.post("/evaluate", requireAuth, async (req, res) => {
   try {
-    const { sessionId, answer, userApiKey, isCodingRound, language } = req.body;
+    const { sessionId, answer, question, userApiKey, isCodingRound, language } = req.body;
     if (!sessionId || !answer) return res.status(400).json({ error: "sessionId and answer are required" });
 
     const session = await loadOwnedSession(sessionService, req, res, sessionId);
@@ -131,7 +131,7 @@ router.post("/evaluate", requireAuth, async (req, res) => {
     const apiKey = sessionApiKey(session);
     if (apiKey === undefined) return res.status(400).json({ error: KEY_REQUIRED });
 
-    const questionTheyAreAnswering = session.currentQuestion;
+    const questionTheyAreAnswering = sessionService.answeredQuestion(session, question);
     const currentDifficulty = session.currentDifficulty || "Medium";
 
     const evaluation = await evaluateAnswer(questionTheyAreAnswering, answer, currentDifficulty, apiKey, !!isCodingRound, language || "English");

@@ -831,12 +831,14 @@ export default function Home() {
     const answeredCount = hist.filter((m) => m.role === "user").length;
     const isLastTurn = answeredCount >= 5;
 
+    const askedQuestion = [...chatHistory].reverse().find((m) => m.role === "ai")?.text;
+
     const runEval = async () => {
       try {
         const token = await getToken();
         const res = await axios.post(
           `${apiBase}/interview/evaluate`,
-          { sessionId, answer: userAns, isCodingRound, language },
+          { sessionId, answer: userAns, question: askedQuestion, isCodingRound, language },
           { timeout: 90000, headers: { Authorization: `Bearer ${token}` } }
         );
         applyEval(res.data);
