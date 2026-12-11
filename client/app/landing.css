@@ -818,6 +818,9 @@ container:page / inline-size;background:var(--bg);color:var(--ink);font-family:v
 .nx .compare thead th:nth-child(2){color:var(--indigo-d);background:var(--indigo-t)}
 .nx .compare tbody td:nth-child(2){color:var(--indigo-d);font-weight:600;background:rgba(74,61,240,.045)}
 .nx .compare tbody tr:last-child th,.nx .compare tbody tr:last-child td{border-bottom:0}
+.nx .compare-wide{min-width:900px}
+.nx .compare.compare-wide tbody th{width:22%}
+.nx .compare-note{margin-top:12px;font-size:12.5px;color:var(--muted)}
 .nx .faq-list{margin-top:28px;display:flex;flex-direction:column;gap:10px;max-width:820px}
 .nx .faq-item{background:#fff;border:1px solid var(--line2);border-radius:14px;padding:4px 18px}
 .nx .faq-item summary{cursor:pointer;font-weight:700;font-size:16px;padding:14px 0;list-style:none;font-family:var(--font-manrope),'Manrope',sans-serif;letter-spacing:-.015em}

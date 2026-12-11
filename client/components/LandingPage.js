@@ -225,13 +225,20 @@ const WHYS = [
   ["A mentor that remembers", "Your Mentor page turns past interviews into a roadmap, so you know what to revise before the next one."],
 ];
 
+const RIVALS = ["NEXUS.AI", "AMA Interview", "Huru", "Final Round AI", "TalkDrill", "Apna"];
+
+// One cell per name in RIVALS, from each company's public pages (December 2026).
+// "none" means the page we checked did not mention it.
+const YES = ["yes", "Yes"];
+const NONE = ["none", "—"];
 const COMPARE = [
-  ["Spoken interview, out loud", ["yes", "Voice in & out"], ["mid", "Text only"], ["yes", "With a person"]],
-  ["Structured rounds", ["yes", "Yes"], ["mid", "If prompted"], ["mid", "One format"]],
-  ["Scored feedback + fixes", ["yes", "Every answer"], ["mid", "No rubric"], ["mid", "Peer opinion"]],
-  ["Live coding editor", ["yes", "Yes, AI reviewed"], ["no", "No"], ["mid", "Sometimes"]],
-  ["Resume-based questions", ["yes", "Upload a PDF"], ["mid", "Paste it in"], ["mid", "Varies"]],
-  ["Free to start", ["yes", "Free interviews"], ["yes", "Yes"], ["mid", "Often limited"]],
+  ["AI mock interview", [YES, YES, YES, YES, YES, YES]],
+  ["Score and feedback", [YES, YES, YES, YES, YES, YES]],
+  ["Hindi and Hinglish", [YES, NONE, NONE, ["mid", "Not clear"], ["mid", "Partly"], YES]],
+  ["Questions from your resume or job post", [YES, NONE, YES, YES, YES, YES]],
+  ["Coding round", [YES, NONE, NONE, YES, NONE, NONE]],
+  ["College faculty dashboard", [YES, NONE, ["mid", "Paid"], NONE, ["mid", "Paid"], NONE]],
+  ["Price to practise", [["yes", "Free to start"], ["yes", "Free to try"], ["yes", "Free"], ["mid", "$25+ / month"], ["mid", "On request"], NONE]],
 ];
 
 const FAQS = [
@@ -649,32 +656,33 @@ export default function LandingPage({ onStart, userId, isLoaded, resumeOffer, on
         <div className="wrap">
           <div className="lean-head rv">
             <p className="eyebrow"><i></i>Compare</p>
-            <h2 className="disp h2-sm">NEXUS.AI vs ChatGPT vs a peer mock.</h2>
-            <p className="lead">A chatbot can talk. A peer can listen. An interview simulator has to run the round.</p>
+            <h2 className="disp h2-sm">How NEXUS.AI compares.</h2>
+            <p className="lead">Voice interviews, coding practice and a faculty dashboard in one place, free to start.</p>
           </div>
           <div className="compare-wrap rv">
-            <table className="compare">
-              <caption className="sr-only">Feature comparison of NEXUS.AI, ChatGPT, and peer mock interviews</caption>
+            <table className="compare compare-wide">
+              <caption className="sr-only">Feature comparison of NEXUS.AI with other AI mock interview tools</caption>
               <thead>
                 <tr>
                   <th scope="col">What you get</th>
-                  <th scope="col">NEXUS.AI</th>
-                  <th scope="col">ChatGPT</th>
-                  <th scope="col">Peer mock</th>
+                  {RIVALS.map((name) => (
+                    <th scope="col" key={name}>{name}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {COMPARE.map(([feat, a, b, c]) => (
+                {COMPARE.map(([feat, cells]) => (
                   <tr key={feat}>
                     <th scope="row">{feat}</th>
-                    <td><Mark kind={a[0]} text={a[1]} /></td>
-                    <td><Mark kind={b[0]} text={b[1]} /></td>
-                    <td><Mark kind={c[0]} text={c[1]} /></td>
+                    {cells.map(([kind, text], i) => (
+                      <td key={RIVALS[i]}>{kind === "none" ? <span className="mk" aria-label="Not mentioned">{text}</span> : <Mark kind={kind} text={text} />}</td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className="compare-note rv">— means we did not see it mentioned on the page we checked. Based on public web pages, December 2026; Apna is based on a June 2025 news article.</p>
         </div>
       </section>
 
