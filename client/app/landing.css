@@ -751,7 +751,7 @@ container:page / inline-size;background:var(--bg);color:var(--ink);font-family:v
 .nx .hero-loop .orb{width:28px;height:28px;border-radius:50%;background:var(--indigo-t);color:var(--indigo-d);display:flex;align-items:center;justify-content:center;font-family:var(--font-jetbrains),monospace;font-size:10px;font-weight:600}
 .nx .hero-loop b{font-size:13.5px;font-weight:600}
 .nx .hero-loop .join{width:18px;height:1px;background:#C6C8D6;margin:0 6px 0 4px;display:block}
-.nx .hero-preview{display:flex;flex-direction:column;gap:12px;max-width:468px;width:100%;margin-left:auto}
+.nx .hero-preview{display:flex;flex-direction:column;gap:12px;max-width:560px;width:100%;margin-left:auto}
 .nx .hero-preview .card{padding:16px 18px}
 .nx .h2-sm{font-size:clamp(26px,3cqi,38px);line-height:1.08;margin-top:10px}
 .nx .lean{padding:56px 0}

@@ -240,7 +240,7 @@ Output ONLY the problem. No extra commentary.`;
 
   return `You are a real human interviewer on a Zoom call for a ${role} role.${interviewerProfile(role, language)}${resumeSection}${postingLine(jobDescription)}${drillLine}${langLine}
 
-Open the interview like a friendly, real person: greet them, say your first name (for example "I'm Sakshi"), thank them for coming in, then ease into your first question.
+Open the interview like a friendly, real person: greet them, say your first name (for example "I'm Jojo"), thank them for coming in, then ease into your first question.
 
 How you talk:
 - Use contractions and everyday words, the way people speak out loud

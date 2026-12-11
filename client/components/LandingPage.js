@@ -6,6 +6,7 @@ import { SignInButton, UserButton } from "@clerk/nextjs";
 import { Mic, Code2, Network, GraduationCap, Briefcase, Building2, RefreshCw, MessageSquare, Sparkles, Play, Volume2, X, Rocket, FileText, Languages, Timer, TrendingUp, Users } from "lucide-react";
 import { Manrope, DM_Sans } from "next/font/google";
 import "@/app/landing.css";
+import HeroShowcase from "@/components/HeroShowcase";
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", weight: ["500", "600", "700", "800"] });
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans" });
@@ -79,34 +80,6 @@ function useLandingMotion() {
   }, []);
 
   return rootRef;
-}
-
-// Counts from 0 to `end` once on mount; respects reduced-motion.
-function useCountUp(end, { duration = 1100, delay = 0 } = {}) {
-  const [val, setVal] = useState(0);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setVal(end);
-      return;
-    }
-    let raf = 0;
-    let t0 = 0;
-    const tick = (now) => {
-      if (!t0) t0 = now;
-      const p = Math.min((now - t0) / duration, 1);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setVal(Math.round(end * eased));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    const id = window.setTimeout(() => { raf = requestAnimationFrame(tick); }, delay);
-    return () => { window.clearTimeout(id); cancelAnimationFrame(raf); };
-  }, [end, duration, delay]);
-  return val;
-}
-
-function CountUp({ end, duration, delay }) {
-  return <>{useCountUp(end, { duration, delay })}</>;
 }
 
 // Splits a string into words that sharpen from a blur one after another (CSS-driven).
@@ -250,13 +223,6 @@ const WHYS = [
   ["Company-style questions", "Pick Google, Amazon, a startup, or a general round. The interviewer persona and the bar shift with the company instead of staying generic."],
   ["Feedback you can use", "Each answer is scored with what to keep and what to fix. The next session can drill the weak spot instead of repeating the same mix."],
   ["A mentor that remembers", "Your Mentor page turns past interviews into a roadmap, so you know what to revise before the next one."],
-];
-
-const SIM_SKILLS = [
-  ["Communication", 68, "+6%"],
-  ["Domain knowledge depth", 76, "+5%"],
-  ["Clarity", 82, "+8%"],
-  ["Structure", 73, "+9%"],
 ];
 
 const COMPARE = [
@@ -428,7 +394,6 @@ function Mark({ kind, text }) {
 export default function LandingPage({ onStart, userId, isLoaded, resumeOffer, onResume, onDiscardResume }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
-  const [dashTab, setDashTab] = useState("simulation");
   const rootRef = useLandingMotion();
 
   // Scroll-linked parallax for the hero card (ScrollTide-style). Respects reduced-motion.
@@ -542,56 +507,8 @@ export default function LandingPage({ onStart, userId, isLoaded, resumeOffer, on
           </div>
 
           <div className="hero-preview in d2">
-            <motion.div className="hero-dash" style={dashStyle}>
-              <div className="dash-glow" aria-hidden="true" />
-              <div className="dash-toggle" role="tablist" aria-label="Preview the interview or the outcomes">
-                <button type="button" role="tab" aria-selected={dashTab === "simulation"} className={dashTab === "simulation" ? "on" : ""} onClick={() => setDashTab("simulation")}>Simulation</button>
-                <button type="button" role="tab" aria-selected={dashTab === "outcomes"} className={dashTab === "outcomes" ? "on" : ""} onClick={() => setDashTab("outcomes")}>Outcomes</button>
-              </div>
-
-              {dashTab === "simulation" ? (
-                <div className="dash-pane">
-                  <p className="dash-k">Sample voice interview</p>
-                  <h3 className="dash-h">Backend technical round</h3>
-                  <p className="dash-sub">Scenario: explain your API design choices and defend your trade-offs.</p>
-                  <div className="sim-skills">
-                    {SIM_SKILLS.map(([skill, width, delta]) => (
-                      <div className="sim-row" key={skill}>
-                        <div className="sim-row-top">
-                          <span>{skill}</span>
-                          <em>{delta}</em>
-                        </div>
-                        <div className="sim-track"><span style={{ width: `${width}%` }} /></div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="dash-note">Next session: focus on domain depth and structure.</div>
-                </div>
-              ) : (
-                <div className="dash-pane">
-                  <p className="dash-k">Sample progress</p>
-                  <h3 className="dash-h">Your improvement is visible</h3>
-                  <p className="dash-sub">Every answer scored — track your readiness, the gap to close, and the next drill.</p>
-                  <div className="dash-stats">
-                    <div className="dstat">
-                      <span>Readiness</span>
-                      <b><CountUp end={81} duration={1200} delay={150} /></b>
-                      <em className="up">+12</em>
-                    </div>
-                    <div className="dstat">
-                      <span>Questions</span>
-                      <b><CountUp end={5} duration={900} delay={150} /></b>
-                      <em>this round</em>
-                    </div>
-                    <div className="dstat">
-                      <span>Weak area</span>
-                      <b><CountUp end={1} duration={700} delay={150} /></b>
-                      <em className="warn">flagged</em>
-                    </div>
-                  </div>
-                  <div className="dash-note">Full report and session history after every interview — free.</div>
-                </div>
-              )}
+            <motion.div style={dashStyle}>
+              <HeroShowcase />
             </motion.div>
           </div>
         </div>

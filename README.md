@@ -9,7 +9,7 @@
 
 ## What is this?
 
-NEXUS.AI is a mock interview platform. You talk to **Sakshi**, an AI interviewer who greets you, asks questions, reacts to what you actually said, and scores each answer. After 5 questions you get a report with your strengths, weaknesses and better answers.
+NEXUS.AI is a mock interview platform. You talk to **Jojo**, an AI interviewer who greets you, asks questions, reacts to what you actually said, and scores each answer. After 5 questions you get a report with your strengths, weaknesses and better answers.
 
 It runs on open models through [Groq](https://groq.com). Sign in and start: there is no API key for users to paste.
 
@@ -17,7 +17,7 @@ It runs on open models through [Groq](https://groq.com). Sign in and start: ther
 
 ## Key Features
 
-### 🙋 Sakshi, the AI interviewer
+### 🙋 Jojo, the AI interviewer
 - Introduces herself and opens with a warm greeting
 - Follows up on details from your answer instead of reading a fixed list
 - Reassures you and asks something easier if you get stuck
@@ -25,7 +25,7 @@ It runs on open models through [Groq](https://groq.com). Sign in and start: ther
 - Senior Engineer in technical rounds, HR Manager in HR rounds, always labelled as AI on screen
 
 ### 🎤 Voice interview
-- Questions are spoken aloud. In **Microsoft Edge** Sakshi uses the natural voices (Neerja for English, Swara for Hindi); other browsers use a fallback voice
+- Questions are spoken aloud. In **Microsoft Edge** Jojo uses the natural voices (Neerja for English, Swara for Hindi); other browsers use a fallback voice
 - Answer by microphone or by typing
 - Languages: **English, Hindi, Hinglish**
 - Live **Detail** and **Confidence** meters while you answer
@@ -99,7 +99,7 @@ Express API ──► MongoDB
        Groq API
 ```
 
-An interview goes like this: start → Sakshi asks → you answer → the answer is scored and the difficulty adjusts → follow-up. After 5 answers you get your report.
+An interview goes like this: start → Jojo asks → you answer → the answer is scored and the difficulty adjusts → follow-up. After 5 answers you get your report.
 
 ---
 
