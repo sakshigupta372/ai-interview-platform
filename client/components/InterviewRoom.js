@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Mic, Square, Volume2 } from "lucide-react";
 import { Logo } from "@/components/AppShell";
 import VideoCallPanel from "@/components/VideoCallPanel";
+import SpeakingStats from "@/components/SpeakingStats";
 import { QUESTIONS_PER_INTERVIEW, questionNumberFromChat } from "@/lib/resumeInterview";
 import { INTERVIEWER_NAME, interviewerJobTitle, interviewerTitle, toneLabel } from "@/lib/persona";
 
@@ -146,6 +147,7 @@ export default function InterviewRoom({
 
         <aside className="ui-stack" style={{ gap: 16 }}>
           {evaluation && <Feedback evaluation={evaluation} />}
+          {!isCodingRound && <SpeakingStats key={number} answer={answer} isRecording={isRecording} />}
           <section className="ui-card ui-stack">
             <h2>While you answer</h2>
             <Bar label="Detail" value={liveClarity} />

@@ -71,6 +71,12 @@ export const ALL_COMPANIES = [
   { id: "Infosys",      name: "Infosys",      tagline: "Digital services",           color: "#007CC3", initials: "If" },
   { id: "Wipro",        name: "Wipro",        tagline: "IT & business process",      color: "#341D72", initials: "Wi" },
   { id: "HCL",          name: "HCL Tech",     tagline: "IT services",                color: "#0076C0", initials: "HC" },
+  { id: "Accenture", name: "Accenture", tagline: "Consulting & delivery", color: "#A100FF", initials: "Ac" },
+  { id: "Cognizant", name: "Cognizant", tagline: "IT services", color: "#1A4CA1", initials: "Cz" },
+  { id: "Capgemini", name: "Capgemini", tagline: "Consulting & engineering", color: "#0070AD", initials: "Cg" },
+  { id: "TechMahindra", name: "Tech Mahindra", tagline: "IT & telecom services", color: "#E31837", initials: "TM" },
+  { id: "LTIMindtree", name: "LTIMindtree", tagline: "IT services", color: "#00A3E0", initials: "LT" },
+  { id: "Deloitte", name: "Deloitte", tagline: "Consulting", color: "#86BC25", initials: "De" },
 
   // Finance / Quant
   { id: "JPMorgan",     name: "JPMorgan",     tagline: "Finance & tech at scale",    color: "#003087", initials: "JP" },

@@ -156,3 +156,8 @@ html[data-theme="dark"] .ui a { color: var(--u-soft-ink); }
 .ui .ui-call-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 .ui .ui-call-btn:hover { background: rgba(255,255,255,.18); }
 @media (max-width: 560px) { .ui-call { height: 200px; } }
+
+/* Company search dropdown */
+.ui .ui-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 260px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--u-paper); border: 1px solid var(--u-line); border-radius: 10px; box-shadow: 0 12px 28px rgba(0,0,0,.14); }
+.ui .ui-menu li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 7px; cursor: pointer; }
+.ui .ui-menu li.on { background: rgba(36, 81, 214, .12); }

@@ -3,7 +3,7 @@
 import { Loader2, X } from "lucide-react";
 import { SignInButton } from "@clerk/nextjs";
 import AppShell from "@/components/AppShell";
-import { ALL_COMPANIES } from "@/lib/companies";
+import CompanySearch from "@/components/CompanySearch";
 import { TONES, toneLabel } from "@/lib/persona";
 import { unlockSpeech, primeInterviewerVoice, warmupAcks } from "@/lib/tts";
 
@@ -95,11 +95,7 @@ export default function SetupEngine({
               </div>
               <div className="ui-field">
                 <label htmlFor="nx-company">Company</label>
-                <select id="nx-company" className="ui-input" value={company} onChange={(e) => setCompany(e.target.value)}>
-                  {ALL_COMPANIES.map((c) => (
-                    <option key={c.id} value={c.id}>{c.id === "Agnostic" ? "Any company" : c.name}</option>
-                  ))}
-                </select>
+                <CompanySearch value={company} onChange={setCompany} />
               </div>
             </div>
             <div className="ui-field">
