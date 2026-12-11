@@ -6,9 +6,12 @@ import axios from "axios";
 import { useAuth } from "@clerk/nextjs";
 import AppShell from "@/components/AppShell";
 import { getApiBase } from "@/lib/api";
+import { READY_SCORE, isReady, helpReason, studentsCsv } from "@/lib/facultyReport";
 
 const TABS = [
   ["students", "Students"],
+  ["ready", "Placement ready"],
+  ["help", "Needs help"],
   ["interviews", "Interviews"],
   ["staff", "Faculty & admins"],
 ];
@@ -31,7 +34,7 @@ export default function AdminPage() {
     const res = await axios.get(`${getApiBase()}/admin/summary`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    setData(res.data);
+    setData({ ...res.data, loadedAt: Date.now() });
     setError("");
   }, [getToken]);
 
@@ -74,7 +77,27 @@ export default function AdminPage() {
   const people = data?.people || [];
   const students = people.filter((p) => p.role === "student");
   const staff = people.filter((p) => p.role !== "student");
-  const rows = tab === "students" ? students : staff;
+  const now = data?.loadedAt || 0;
+  const lists = {
+    students,
+    ready: students.filter(isReady).sort((a, b) => b.avg - a.avg),
+    help: students.filter((p) => helpReason(p, now)),
+    staff,
+  };
+  const rows = lists[tab] || [];
+  const emptyText = tab === "ready" ? `No student averages ${READY_SCORE}/10 or more yet.`
+    : tab === "help" ? "No one needs help right now."
+    : "No one in this group yet.";
+
+  const downloadReport = () => {
+    // The leading BOM makes Excel read Hindi names correctly.
+    const file = new Blob(["\uFEFF" + studentsCsv(students, now)], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = `student-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
 
   return (
     <AppShell active="faculty">
@@ -85,7 +108,12 @@ export default function AdminPage() {
               {admin ? "You can see every account and set who is a student, faculty, or admin." : "How your students are doing."}
             </p>
           </div>
-          {data && <span style={pill(data.viewerRole)}>{data.viewerRole}</span>}
+          {data && (
+            <div className="ui-row">
+              <span style={pill(data.viewerRole)}>{data.viewerRole}</span>
+              <button type="button" className="ui-btn" onClick={downloadReport} disabled={!students.length}>Download report</button>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -115,9 +143,11 @@ export default function AdminPage() {
               ))}
             </section>
 
-            <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
               {TABS.filter(([id]) => id !== "staff" || admin).map(([id, label]) => (
-                <button key={id} type="button" onClick={() => setTab(id)} style={tabBtn(tab === id)}>{label}</button>
+                <button key={id} type="button" onClick={() => setTab(id)} style={tabBtn(tab === id)}>
+                  {label}{(id === "ready" || id === "help") && ` (${lists[id].length})`}
+                </button>
               ))}
             </div>
 
@@ -149,7 +179,7 @@ export default function AdminPage() {
                   <tbody>
                     {rows.map((person) => (
                       <tr key={person.clerkId}>
-                        <td style={td}><b>{person.name}</b><span style={sub}>{person.email || person.clerkId}</span></td>
+                        <td style={td}><b>{person.name}</b><span style={sub}>{person.email || person.clerkId}</span>{tab === "help" && <span style={{ ...sub, color: "var(--u-red)" }}>{helpReason(person, now)}</span>}</td>
                         <td style={td}><span style={pill(person.role)}>{person.role}</span></td>
                         <td style={td}>{person.interviews}</td>
                         <td style={td}>{person.avg == null ? "—" : person.avg}</td>
@@ -171,7 +201,7 @@ export default function AdminPage() {
                         )}
                       </tr>
                     ))}
-                    {!rows.length && <tr><td style={td} colSpan={7}>No one in this group yet.</td></tr>}
+                    {!rows.length && <tr><td style={td} colSpan={7}>{emptyText}</td></tr>}
                   </tbody>
                 </table>
               )}
