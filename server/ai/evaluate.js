@@ -79,11 +79,16 @@ Return ONLY valid JSON. No markdown, no extra text.
 }
 `;
 
+  // These two lists show up on the English dashboard, whatever language the interview is in.
+  const fullPrompt = langLine
+    ? `${prompt}\nException to the language rule: write every item in "detected_strengths" and "detected_weaknesses" in short, simple English.`
+    : prompt;
+
   // Retry up to 3 times with exponential backoff for 429 rate limits
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const client = getAI(userApiKey);
-      const response = await generateContentWithFallback(client, prompt, { json: true });
+      const response = await generateContentWithFallback(client, fullPrompt, { json: true });
 
       let textData = extractResponseText(response);
 
