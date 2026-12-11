@@ -145,3 +145,14 @@ html[data-theme="dark"] .ui a { color: var(--u-soft-ink); }
 
 /* Log in and sign up */
 .ui-auth { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; }
+
+/* Interviewer and candidate tiles */
+.ui-call { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: clamp(220px, 36vh, 320px); padding: 16px; border-radius: 16px; overflow: hidden; color: #fff; background: radial-gradient(120% 100% at 50% 0%, #2B3560 0%, #151A2E 70%); border: 2px solid transparent; transition: border-color .25s, box-shadow .25s; }
+.ui-call.you { background: radial-gradient(120% 100% at 50% 0%, #2F3440 0%, #17191F 70%); }
+.ui-call.live { border-color: #4ADE80; box-shadow: 0 0 0 4px rgba(74, 222, 128, .18); }
+.ui-call-name { font-size: 16px; margin-top: 8px; text-align: center; }
+.ui-call-status { font-size: 13px; color: #B8C0D9; }
+.ui-call-initial { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 700; background: #3A4152; }
+.ui .ui-call-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ui .ui-call-btn:hover { background: rgba(255,255,255,.18); }
+@media (max-width: 560px) { .ui-call { height: 200px; } }

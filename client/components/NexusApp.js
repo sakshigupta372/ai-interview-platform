@@ -7,7 +7,7 @@ import { getApiBase } from "@/lib/api";
 import { APP_NAME, loadResumeContext, saveResumeContext, saveActiveInterview, loadActiveInterview, clearActiveInterview } from "@/lib/brand";
 import { messagesFromSession } from "@/lib/resumeInterview";
 import { toast } from "@/lib/toast";
-import { speak as ttsSpeak, cancelSpeech, loadElevenLabsKey, saveElevenLabsKey, unlockSpeech, primeInterviewerVoice, setVoiceSpeed, loadVoiceSpeed, flushSpokenSentences } from "@/lib/tts";
+import { speak as ttsSpeak, cancelSpeech, loadElevenLabsKey, saveElevenLabsKey, unlockSpeech, primeInterviewerVoice, setVoiceSpeed, loadVoiceSpeed } from "@/lib/tts";
 import { interviewerPromptRole } from "@/lib/persona";
 import { DeepgramSTT, loadDeepgramKey, saveDeepgramKey } from "@/lib/deepgramSTT";
 import LandingPage from "@/components/LandingPage";
@@ -234,7 +234,10 @@ export default function Home() {
   const busyRef = useRef(false);
   const submitAnswerRef = useRef(null);
   const lastScoreRef = useRef(5);
-  const spokenUpTo = useRef(0);
+  const wantMicRef = useRef(false);   // true until the candidate presses Stop
+  const heardBeforeRef = useRef("");  // text from earlier mic sessions
+  const heardRef = useRef("");        // everything in the answer box so far
+  const [voicePending, setVoicePending] = useState(false);
 
   // Voice setup — browser SR as fallback
   useEffect(() => {
@@ -244,22 +247,35 @@ export default function Home() {
     if (!SR) return;
     const r = new SR(); r.continuous = true; r.interimResults = true; r.lang = "en-IN";
     r.onresult = (e) => {
+      if (!wantMicRef.current) return;
       let t = "";
       for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-      setAnswer(t);
+      heardRef.current = [heardBeforeRef.current, t.trim()].filter(Boolean).join(" ");
+      setAnswer(heardRef.current);
     };
     r.onerror = (ev) => {
-      setIsRecording(false);
       const err = ev?.error;
-      if (err === "not-allowed") toast.error("Allow microphone access to answer by voice.");
-      else if (err === "no-speech") toast.error("No speech heard. Click the mic and try again.");
-      else if (err && err !== "aborted") toast.error("Microphone error. Check Chrome permissions and try again.");
+      // A pause is not a failure: onend restarts the mic.
+      if (err === "no-speech" || err === "aborted") return;
+      wantMicRef.current = false;
+      setIsRecording(false);
+      if (err === "not-allowed" || err === "service-not-allowed") toast.error("Allow microphone access to answer by voice.");
+      else if (err === "network") toast.error("Voice typing needs internet and works best in Chrome or Edge.");
+      else if (err === "audio-capture") toast.error("No microphone found. Check that one is connected.");
+      else toast.error("Microphone error. Check permissions and try again.");
     };
-    r.onend = () => setIsRecording(false);
+    // The browser stops listening after a short silence, so start it again.
+    r.onend = () => {
+      if (!wantMicRef.current) { setIsRecording(false); return; }
+      heardBeforeRef.current = heardRef.current;
+      try { r.start(); } catch { wantMicRef.current = false; setIsRecording(false); }
+    };
     recognitionRef.current = r;
+    return () => { wantMicRef.current = false; try { r.abort(); } catch {} };
   }, []);
 
   const stopListening = () => {
+    wantMicRef.current = false;
     if (deepgramRef.current) {
       deepgramRef.current.stop();
       deepgramRef.current = null;
@@ -271,18 +287,20 @@ export default function Home() {
     setIsRecording(false);
   };
 
-  const startListening = async (clear = false) => {
+  const startListening = async () => {
     if (isRecording || isCodingRound) return;
     cancelSpeech();
     setIsAiSpeaking(false);
+    setVoicePending(false);
     unlockSpeech();
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Only asks for permission; release the device so speech recognition can use it.
+      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      probe.getTracks().forEach((t) => t.stop());
     } catch {
       toast.error("Allow microphone access in the browser popup, then click the mic.");
       return;
     }
-    if (clear) setAnswer("");
     dgInterimRef.current = "";
     if (deepgramKey?.trim().length > 10) {
       const dg = new DeepgramSTT(deepgramKey.trim());
@@ -299,17 +317,23 @@ export default function Home() {
       toast.error("Use Chrome or Edge to answer by voice.");
       return;
     }
+    // Keep whatever is already typed or spoken and add to it.
+    heardBeforeRef.current = answer.trim();
+    heardRef.current = answer.trim();
+    recognitionRef.current.lang = language === "Hindi" ? "hi-IN" : "en-IN";
+    wantMicRef.current = true;
     try {
       recognitionRef.current.start();
       setIsRecording(true);
     } catch (e) {
+      wantMicRef.current = false;
       toast.error("Could not start the microphone. Click the mic and try again.");
     }
   };
 
   const toggleRecording = () => {
     if (isRecording) stopListening();
-    else startListening(true);
+    else startListening();
   };
 
   const speechHooks = {
@@ -324,14 +348,15 @@ export default function Home() {
     }).catch(() => setIsAiSpeaking(false));
   };
 
-  const speakStream = (text, extra) => {
-    spokenUpTo.current = flushSpokenSentences(
-      text,
-      spokenUpTo.current,
-      language,
-      speechHooks,
-      extra
-    );
+  /** Shows the question at the moment the interviewer starts saying it. */
+  const askAloud = (text) => {
+    setVoicePending(true);
+    const giveUp = setTimeout(() => setVoicePending(false), 5000);
+    const reveal = () => { clearTimeout(giveUp); setVoicePending(false); };
+    ttsSpeak(text, persona, elevenLabsKey, {
+      onStart: () => { reveal(); setIsAiSpeaking(true); },
+      onEnd: () => { reveal(); setIsAiSpeaking(false); },
+    }, language).catch(() => { reveal(); setIsAiSpeaking(false); });
   };
 
   // Live meters
@@ -632,7 +657,6 @@ export default function Home() {
     setChatHistory([]);
     setStartError("");
     unlockSpeech();
-    spokenUpTo.current = 0;
     const co = getCompany(company);
     const companyLabel = company === "Agnostic" ? "a tech company" : company;
     const ctx = interviewerPromptRole(persona, interviewType, companyLabel, co.tagline, role);
@@ -675,7 +699,7 @@ export default function Home() {
             clearSetupDraft();
             setStage("interview");
           }
-          if (!isCodingRound) speakStream(fullQuestion, { final: true });
+          if (!isCodingRound) askAloud(fullQuestion);
         },
         (err) => {
           const onLiveSite = typeof window !== "undefined" && window.location.hostname.includes("vercel.app");
@@ -716,7 +740,6 @@ export default function Home() {
     cancelSpeech();
     unlockSpeech();
     setIsAiSpeaking(false);
-    spokenUpTo.current = 0;
     clearInterval(timerRef.current);
     const hist = [...chatHistory, { role: "user", text: userAns }];
     setChatHistory(hist);
@@ -818,7 +841,7 @@ export default function Home() {
           startEval();
           setStreamingText("");
           setChatHistory((prev) => [...prev, { role: "ai", text: fullQuestion, isFollowUp: true }]);
-          if (!isCodingRound) speakStream(fullQuestion, { final: true });
+          if (!isCodingRound) askAloud(fullQuestion);
         },
         (err) => { toast.error(err || "Could not get next question. Try again."); },
         getToken
@@ -914,6 +937,7 @@ export default function Home() {
         persona={persona}
         chatHistory={chatHistory}
         streamingText={streamingText}
+        voicePending={voicePending}
         isTyping={isTyping}
         chatEndRef={chatEndRef}
         currentDifficulty={currentDifficulty}

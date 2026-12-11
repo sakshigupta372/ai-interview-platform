@@ -52,7 +52,7 @@ function Feedback({ evaluation }) {
 
 export default function InterviewRoom({
   company, interviewType, persona,
-  chatHistory, streamingText, isTyping, chatEndRef,
+  chatHistory, streamingText, voicePending, isTyping, chatEndRef,
   currentDifficulty, timerMode, timeLeft,
   answer, setAnswer, onSubmit,
   isCodingRound, codeLanguage, setCodeLanguage,
@@ -65,6 +65,8 @@ export default function InterviewRoom({
   const lastAi = [...chatHistory].reverse().find((m) => m.role === "ai");
   const question = streamingText || lastAi?.text || "";
   const evaluation = [...chatHistory].reverse().find((m) => m.evaluation)?.evaluation;
+  // In voice rounds the text stays hidden until the voice is ready to say it.
+  const preparing = isCodingRound ? isTyping && !streamingText : isTyping || voicePending;
   const urgent = timeLeft <= 15;
   const clock = `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`;
 
@@ -98,9 +100,9 @@ export default function InterviewRoom({
               <span className="ui-tag">Question {number} · {currentDifficulty}</span>
             </div>
             <p className="ui-question">
-              {isTyping && !streamingText ? "Getting the next question…" : plain(question)}
+              {preparing ? `${INTERVIEWER_NAME} is thinking…` : plain(question)}
             </p>
-            {lastAi && !streamingText && (
+            {lastAi && !preparing && !streamingText && (
               <div className="ui-row">
                 <button type="button" className="ui-btn ghost" onClick={() => onPlay(lastAi.text)}><Volume2 size={16} /> Hear it</button>
               </div>

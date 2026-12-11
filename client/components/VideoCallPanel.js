@@ -86,68 +86,43 @@ export default function VideoCallPanel({ persona, interviewer, isSpeaking, isLis
     return () => { stop = true; window.clearInterval(timer); };
   }, [cameraOn]);
 
-  const tile = {
-    position: "relative",
-    width: "100%",
-    aspectRatio: "4 / 3",
-    borderRadius: 12,
-    overflow: "hidden",
-    border: "1px solid var(--u-line)",
-  };
   const badge = {
     position: "absolute",
-    left: 8,
-    bottom: 8,
+    left: 10,
+    bottom: 10,
     display: "flex",
     alignItems: "center",
     gap: 6,
-    padding: "3px 9px",
+    padding: "4px 10px",
     borderRadius: 99,
-    fontSize: 10,
-    fontWeight: 700,
-    letterSpacing: "0.04em",
-    background: "rgba(14, 26, 58, 0.62)",
+    fontSize: 12,
+    fontWeight: 600,
+    background: "rgba(10, 14, 28, 0.65)",
     color: "#fff",
     backdropFilter: "blur(4px)",
   };
+  const status = isSpeaking ? "Speaking…" : isListening ? "Listening to you" : "Waiting for your answer";
 
   return (
     <div className="ui-tiles">
       {/* AI interviewer tile */}
-      <div
-        style={{
-          ...tile,
-          background: "#1E2330",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <InterviewerAvatar persona={persona} isSpeaking={isSpeaking} isListening={false} size={84} initials={interviewer?.[0]} />
-        <div style={badge}>
-          <span
-            style={{
-              width: 6, height: 6, borderRadius: "50%",
-              background: isSpeaking ? "#4ade80" : "#9AA0B8",
-            }}
-          />
-          {interviewer ? `${interviewer} · AI` : "AI Interviewer"}
-        </div>
-        {isSpeaking && (
-          <div style={{ ...badge, left: "auto", right: 8, background: "rgba(74, 222, 128, 0.22)", color: "#bbf7d0" }}>
-            Speaking
-          </div>
-        )}
+      <div className={isSpeaking ? "ui-call live" : "ui-call"}>
+        <InterviewerAvatar persona={persona} isSpeaking={isSpeaking} isListening={false} size={104} initials={interviewer?.[0]} />
+        <b className="ui-call-name">{interviewer || "AI Interviewer"}</b>
+        <span className="ui-call-status" aria-live="polite">{status}</span>
+        <span style={{ ...badge, left: "auto", right: 10, top: 10, bottom: "auto" }}>AI</span>
       </div>
 
       {/* Self tile */}
-      <div style={{ ...tile, background: "#1E2330" }}>
+      <div className={isListening ? "ui-call live you" : "ui-call you"}>
         <video
           ref={videoRef}
           autoPlay
           playsInline
           muted
           style={{
+            position: "absolute",
+            inset: 0,
             width: "100%",
             height: "100%",
             objectFit: "cover",
@@ -157,34 +132,15 @@ export default function VideoCallPanel({ persona, interviewer, isSpeaking, isLis
         />
 
         {!cameraOn && (
-          <div
-            style={{
-              position: "absolute", inset: 0,
-              display: "flex", flexDirection: "column",
-              alignItems: "center", justifyContent: "center", gap: 10,
-              padding: 12, textAlign: "center",
-            }}
-          >
-            <VideoOff size={22} color="#9AA0B8" />
-            <button
-              type="button"
-              onClick={toggleCamera}
-              disabled={starting}
-              style={{
-                display: "inline-flex", alignItems: "center", gap: 6,
-                padding: "7px 14px", borderRadius: 99,
-                border: "none", cursor: starting ? "default" : "pointer",
-                background: "#2451D6", color: "#fff",
-                fontSize: 11, fontWeight: 700, fontFamily: "inherit",
-                opacity: starting ? 0.7 : 1,
-              }}
-            >
-              <Video size={13} /> {starting ? "Starting…" : "Turn on camera"}
+          <>
+            <div className="ui-call-initial" aria-hidden="true">{(label || "You").trim().charAt(0).toUpperCase()}</div>
+            <b className="ui-call-name">{label}</b>
+            <button type="button" className="ui-call-btn" onClick={toggleCamera} disabled={starting}>
+              <Video size={14} /> {starting ? "Starting…" : "Turn on camera"}
             </button>
-            {error && (
-              <p style={{ fontSize: 9, color: "#fca5a5", margin: 0, maxWidth: 200, lineHeight: 1.4 }}>{error}</p>
-            )}
-          </div>
+            {error && <p style={{ fontSize: 12, color: "#fca5a5", margin: 0, maxWidth: 240, textAlign: "center" }}>{error}</p>}
+            {isListening && <span style={badge}><Mic size={12} /> Mic on</span>}
+          </>
         )}
 
         {cameraOn && (

@@ -140,7 +140,7 @@ function findNaturalVoice(language) {
 }
 
 /** Speaks with a natural browser voice. Resolves false so the caller can fall back to MP3. */
-function speakNatural(text, language) {
+function speakNatural(text, language, onPlaying) {
   if (typeof window === "undefined" || !window.speechSynthesis) return Promise.resolve(false);
   const voice = findNaturalVoice(language);
   if (!voice) return Promise.resolve(false);
@@ -160,7 +160,7 @@ function speakNatural(text, language) {
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = voiceRate;
-    u.onstart = () => clearTimeout(startTimer);
+    u.onstart = () => { clearTimeout(startTimer); onPlaying?.(); };
     u.onend = () => finish(true);
     // Being cancelled is deliberate, so it must not trigger the fallback voice.
     u.onerror = (e) => finish(e.error === "interrupted" || e.error === "canceled");
@@ -294,7 +294,7 @@ export function flushSpokenSentences(fullText, spokenUpTo, language, hooks, { fi
   return start + match[0].length;
 }
 
-function playViaElement(arrayBuffer) {
+function playViaElement(arrayBuffer, onPlaying) {
   const el = getPlayer();
   if (!el) return Promise.resolve(false);
   const url = URL.createObjectURL(new Blob([arrayBuffer], { type: "audio/mpeg" }));
@@ -302,6 +302,7 @@ function playViaElement(arrayBuffer) {
     const finish = (ok) => {
       el.onended = null;
       el.onerror = null;
+      el.onplaying = null;
       URL.revokeObjectURL(url);
       resolve(ok);
     };
@@ -309,6 +310,7 @@ function playViaElement(arrayBuffer) {
     el.muted = false;
     el.volume = 1;
     el.playbackRate = voiceRate;
+    el.onplaying = () => onPlaying?.();
     el.onended = () => finish(true);
     el.onerror = () => finish(false);
     el.src = url;
@@ -391,6 +393,19 @@ function tryBrowserSpeak(text, language) {
   }
 }
 
+/** Short pieces download much faster than one long clip, so the voice starts sooner. */
+function splitForSpeech(text, max = 170) {
+  const parts = [];
+  for (const sentence of text.match(/[^.!?…।]+[.!?…।]*\s*/g) || [text]) {
+    const last = parts.length - 1;
+    // The first piece stays on its own so it can start playing right away.
+    if (last > 0 && (parts[last] + sentence).length <= max) parts[last] += sentence;
+    else parts.push(sentence);
+  }
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+/** `onStart` fires when sound actually begins, so the text can appear with it. */
 export async function speak(text, _persona, _elevenLabsKey, { onStart, onEnd } = {}, language = "English") {
   const cleaned = cleanForSpeech(text);
   if (!cleaned) {
@@ -404,33 +419,49 @@ export async function speak(text, _persona, _elevenLabsKey, { onStart, onEnd } =
     bufferSource = null;
   }
   ensureAudioContext();
-  onStart?.();
 
   const stillMine = () => gen === speakGen;
+  let started = false;
+  const begin = () => {
+    if (started || !stillMine()) return;
+    started = true;
+    onStart?.();
+  };
 
   try {
     try { window.speechSynthesis?.cancel(); } catch {}
-    if (await speakNatural(cleaned, language)) {
+    if (await speakNatural(cleaned, language, begin)) {
       if (stillMine()) onEnd?.();
       return true;
     }
     if (!stillMine()) return;
-    const buf = await fetchSpeech(cleaned, language);
-    if (!stillMine()) return;
-    let ok = await playViaElement(buf);
-    if (!ok && stillMine()) {
-      try {
-        ok = await playViaContext(buf);
-      } catch (e) {
-        console.warn("AudioContext TTS:", e.message);
+    // Download every piece at once, then play them in order.
+    const parts = splitForSpeech(cleaned);
+    const clips = parts.map((part) => fetchSpeech(part, language));
+    clips.forEach((clip) => clip.catch(() => {}));
+    let ok = true;
+    for (let i = 0; i < clips.length; i++) {
+      const buf = await clips[i];
+      if (!stillMine()) return;
+      ok = await playViaElement(buf, begin);
+      if (!ok && stillMine()) {
+        try { begin(); ok = await playViaContext(buf); } catch (e) {
+          console.warn("AudioContext TTS:", e.message);
+        }
+      }
+      if (!stillMine()) return;
+      if (!ok) {
+        begin();
+        tryBrowserSpeak(parts.slice(i).join(" "), language);
+        break;
       }
     }
-    if (!ok && stillMine()) tryBrowserSpeak(cleaned, language);
-    if (stillMine()) onEnd?.();
+    onEnd?.();
     return ok;
   } catch (e) {
     console.warn("TTS failed:", e.message);
     if (stillMine()) {
+      begin();
       tryBrowserSpeak(cleaned, language);
       onEnd?.();
     }
