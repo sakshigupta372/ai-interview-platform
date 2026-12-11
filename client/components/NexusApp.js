@@ -94,6 +94,25 @@ async function readSSEStream(url, body, onChunk, onSession, onDone, onError, get
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
+/** What the interviewer says when the candidate goes quiet: first gently, then with more help. */
+function encouragement(language, step) {
+  const lines = {
+    English: [
+      "Take your time, there's no rush. Just take a breath and start with whatever comes to mind.",
+      "Hey, relax, you're doing fine. Even a rough idea is okay. What's the first thing you'd try?",
+    ],
+    Hindi: [
+      "आराम से, कोई जल्दी नहीं है। एक गहरी साँस लीजिए और जो भी मन में आए, वहीं से शुरू कीजिए।",
+      "घबराइए मत, आप अच्छा कर रहे हैं। थोड़ा-सा आइडिया भी चलेगा। आप सबसे पहले क्या करेंगे?",
+    ],
+    Hinglish: [
+      "Aaram se, koi jaldi nahi hai. Ek deep breath lo aur jo bhi mind mein aaye, wahin se start karo.",
+      "Relax, tum accha kar rahe ho. Rough idea bhi chalega. Sabse pehle tum kya try karoge?",
+    ],
+  };
+  return (lines[language] || lines.English)[step];
+}
+
 /** What the interviewer says after the last answer. */
 function closingLine(language, name) {
   const first = String(name || "").trim().split(/\s+/)[0];
@@ -238,6 +257,9 @@ export default function Home() {
   const heardBeforeRef = useRef("");  // text from earlier mic sessions
   const heardRef = useRef("");        // everything in the answer box so far
   const [voicePending, setVoicePending] = useState(false);
+  const [nudge, setNudge] = useState({ turn: 0, text: "" });
+  const nudgeCountRef = useRef({ turn: 0, count: 0 });
+  const encourageRef = useRef(null);
 
   // Voice setup — browser SR as fallback
   useEffect(() => {
@@ -391,6 +413,41 @@ export default function Home() {
 
   const apiBase = getApiBase();
   const isCodingRound = interviewType === "Coding Round";
+  // Say something calming, pausing the mic so it doesn't type the interviewer's words.
+  const encourage = (turn, step) => {
+    const text = encouragement(language, step);
+    nudgeCountRef.current = { turn, count: step + 1 };
+    setNudge({ turn, text });
+    const micWasOn = wantMicRef.current;
+    if (micWasOn) {
+      wantMicRef.current = false;
+      try { recognitionRef.current.abort(); } catch {}
+    }
+    const done = () => {
+      setIsAiSpeaking(false);
+      if (!micWasOn) return;
+      heardBeforeRef.current = heardRef.current;
+      wantMicRef.current = true;
+      setIsRecording(true);
+      // If the mic hasn't finished stopping, its onend handler restarts it.
+      try { recognitionRef.current.start(); } catch {}
+    };
+    ttsSpeak(text, persona, elevenLabsKey, { onStart: () => setIsAiSpeaking(true), onEnd: done }, language).catch(done);
+  };
+  useEffect(() => { encourageRef.current = encourage; });
+
+  // If the candidate stays quiet with little or no answer, help them (twice per question at most).
+  useEffect(() => {
+    if (stage !== "interview" || isCodingRound || timerMode === "Rapid Fire") return;
+    if (isTyping || voicePending || isAiSpeaking) return;
+    const turn = chatHistory.length;
+    if (chatHistory[turn - 1]?.role !== "ai") return;
+    const used = nudgeCountRef.current.turn === turn ? nudgeCountRef.current.count : 0;
+    if (used >= 2 || answer.trim().split(/\s+/).length >= 15) return;
+    const wait = setTimeout(() => encourageRef.current?.(turn, used), used ? 25000 : 15000);
+    return () => clearTimeout(wait);
+  }, [stage, isCodingRound, timerMode, isTyping, voicePending, isAiSpeaking, chatHistory, answer]);
+
   const freeInterviewAvailable = Boolean(freeQuota?.platformKeyAvailable && freeQuota.remaining > 0);
   const canUseAi = freeQuota == null || freeInterviewAvailable;
 
@@ -938,6 +995,7 @@ export default function Home() {
         chatHistory={chatHistory}
         streamingText={streamingText}
         voicePending={voicePending}
+        encouragement={nudge.turn === chatHistory.length ? nudge.text : ""}
         isTyping={isTyping}
         chatEndRef={chatEndRef}
         currentDifficulty={currentDifficulty}

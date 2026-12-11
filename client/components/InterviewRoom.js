@@ -53,7 +53,7 @@ function Feedback({ evaluation }) {
 
 export default function InterviewRoom({
   company, interviewType, persona,
-  chatHistory, streamingText, voicePending, isTyping, chatEndRef,
+  chatHistory, streamingText, voicePending, encouragement, isTyping, chatEndRef,
   currentDifficulty, timerMode, timeLeft,
   answer, setAnswer, onSubmit,
   isCodingRound, codeLanguage, setCodeLanguage,
@@ -103,6 +103,9 @@ export default function InterviewRoom({
             <p className="ui-question">
               {preparing ? `${INTERVIEWER_NAME} is thinking…` : plain(question)}
             </p>
+            {encouragement && !preparing && (
+              <p className="ui-bubble" role="status"><b>{INTERVIEWER_NAME}:</b> {encouragement}</p>
+            )}
             {lastAi && !preparing && !streamingText && (
               <div className="ui-row">
                 <button type="button" className="ui-btn ghost" onClick={() => onPlay(lastAi.text)}><Volume2 size={16} /> Hear it</button>

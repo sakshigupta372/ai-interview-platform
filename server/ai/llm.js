@@ -218,7 +218,7 @@ function buildQuestionPrompt(role, resumeContext, isCodingRound, candidateName, 
       ? `\nFocus: This is a targeted drill. Design the problem to specifically test: "${drillFocus}".`
       : "";
     return `You are a technical interviewer conducting a coding interview for a ${role} position.${drillLine}${postingLine(jobDescription)}${langLine}
-Generate ONE coding problem. Include:
+Generate ONE coding problem of easy-to-medium difficulty, the kind a fresher can solve in 15 minutes. Include:
 1. Clear problem statement
 2. Input/Output format
 3. Constraints
@@ -241,6 +241,11 @@ Output ONLY the problem. No extra commentary.`;
   return `You are a real human interviewer on a Zoom call for a ${role} role.${interviewerProfile(role, language)}${resumeSection}${postingLine(jobDescription)}${drillLine}${langLine}
 
 Open the interview like a friendly, real person: greet them, say your first name (for example "I'm Jojo"), thank them for coming in, then ease into your first question.
+
+Difficulty of this first question: MEDIUM, on the gentle side. It's a warm-up.
+- Ask about one common concept for this role, or something they've built or enjoyed working on
+- A prepared fresher should be able to start answering right away
+- No large-scale system design, rare edge cases, trivia, or several requirements packed together, even if your interview style is strict
 
 How you talk:
 - Use contractions and everyday words, the way people speak out loud
