@@ -1,0 +1,103 @@
+/* Interview room: one screen, like a video call. */
+.ui.rm { height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.rm .ui-top { position: static; flex: none; padding: 8px 18px; }
+.rm-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 12px 18px; width: 100%; max-width: 1360px; margin: 0 auto; }
+.rm-call { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.rm .rm-side { overflow-y: auto; padding: 18px; }
+
+/* Interviewer and candidate, two small tiles */
+.rm-tiles { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: clamp(150px, 30vh, 240px); }
+.rm-stage { position: relative; min-width: 0; border-radius: 14px; overflow: hidden; background: #151A2E; border: 3px solid transparent; transition: border-color .25s, box-shadow .25s; }
+.rm-stage.speaking { border-color: #4ADE80; animation: rm-glow 1.6s ease-in-out infinite; }
+@keyframes rm-glow { 0%, 100% { box-shadow: 0 0 0 2px rgba(74, 222, 128, .2); } 50% { box-shadow: 0 0 16px 3px rgba(74, 222, 128, .4); } }
+.rm-stage .rm-backdrop { object-fit: cover; filter: blur(28px) brightness(.55); transform: scale(1.15); }
+.rm-stage .rm-photo { object-fit: contain; }
+.rm-name { position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 1px; padding: 8px 14px; border-radius: 12px; background: rgba(10, 14, 28, .72); color: #fff; font-size: 14px; }
+.rm-name span { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #C7CEE6; }
+.rm-wave { display: flex; align-items: center; gap: 2px; height: 12px; }
+.rm-wave u { width: 3px; height: 100%; border-radius: 2px; background: #4ADE80; animation: rm-wave .8s ease-in-out infinite; }
+.rm-wave u:nth-child(2) { animation-delay: .15s; }
+.rm-wave u:nth-child(3) { animation-delay: .3s; }
+.rm-wave u:nth-child(4) { animation-delay: .45s; }
+@keyframes rm-wave { 50% { transform: scaleY(.3); } }
+
+/* Candidate */
+.rm-self { position: relative; min-width: 0; border-radius: 14px; overflow: hidden; border: 3px solid transparent; background: #232837; color: #fff; }
+.rm-self.listening { border-color: #4ADE80; }
+.rm-self video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.rm-self-off { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 6px; text-align: center; }
+.rm-self-initial { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; font-weight: 700; background: #3A4152; }
+.rm-self-off small { color: #FCA5A5; font-size: 11px; }
+.ui .rm-self-off button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .1); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ui .rm-cam-off { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(14, 26, 58, .65); color: #fff; cursor: pointer; }
+.rm-self-name { position: absolute; left: 6px; bottom: 5px; display: flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 99px; background: rgba(10, 14, 28, .65); font-size: 11px; font-weight: 600; }
+.rm-coach { position: absolute; left: 6px; top: 6px; display: flex; flex-direction: column; gap: 3px; max-width: 75%; }
+.rm-coach span { padding: 1px 7px; border-radius: 99px; background: rgba(154, 69, 7, .92); font-size: 10.5px; font-weight: 600; }
+.rm-coach span.ok { background: rgba(11, 107, 96, .92); }
+
+/* Question caption */
+.rm-caption { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 14px; background: var(--u-paper); border: 1px solid var(--u-line); }
+.rm-caption-text { max-height: 22vh; overflow-y: auto; }
+.rm-caption .ui-question { margin-top: 6px; font-size: 18px; line-height: 1.45; }
+.rm .rm-says { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--u-soft); color: var(--u-soft-ink); font-size: 14px; }
+.rm-help { display: flex; flex-wrap: wrap; gap: 8px; }
+.ui .rm-help button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--u-line2); background: var(--u-paper); color: var(--u-ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.ui .rm-help button:hover:not(:disabled) { border-color: var(--u-blue); }
+.ui .rm-help button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Answer bar */
+.rm-answer { flex: 1; min-height: 96px; display: flex; flex-direction: column; gap: 6px; }
+.rm-answer-row { flex: 1; min-height: 0; display: flex; align-items: center; gap: 10px; }
+.rm-answer-row textarea.ui-input { flex: 1; align-self: stretch; min-width: 0; resize: none; }
+.ui .rm-mic { flex: none; width: 62px; height: 62px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--u-blue); color: #fff; cursor: pointer; box-shadow: 0 8px 18px -8px rgba(36, 81, 214, .8); }
+.ui .rm-mic.on { background: #DC2626; animation: rm-pulse 1.4s ease-out infinite; }
+@keyframes rm-pulse { 0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, .55); } 100% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0); } }
+.rm-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.rm-speed { display: inline-flex; align-items: center; gap: 6px; color: var(--u-muted); }
+.rm-speed select { min-height: 34px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--u-line2); background: var(--u-paper); color: var(--u-ink); font: inherit; }
+
+/* Score card */
+.rm-score { display: flex; align-items: center; gap: 14px; --c: var(--u-blue); }
+.rm-score.high { --c: #16A34A; }
+.rm-score.mid { --c: #D97706; }
+.rm-score.low { --c: #DC2626; }
+.rm-ring { flex: none; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c) var(--p), var(--u-line) 0); }
+.rm-ring span { width: 66px; height: 66px; border-radius: 50%; display: flex; align-items: baseline; justify-content: center; padding-top: 17px; background: var(--u-paper); font-size: 12px; color: var(--u-muted); }
+.rm-ring b { font-size: 26px; line-height: 1; color: var(--u-ink); }
+.rm-note { padding: 10px 12px; border-radius: 10px; font-size: 13.5px; }
+.rm-note h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13.5px; }
+.rm-note ul { margin: 0; padding-left: 18px; }
+.rm-note.good { background: var(--u-green-bg); }
+.rm-note.good h3 { color: var(--u-green); }
+.rm-note.fix { background: var(--u-amber-bg); }
+.rm-note.fix h3 { color: var(--u-amber); }
+.rm-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; border-top: 1px solid var(--u-line); }
+.rm-stats b { display: block; font-size: 24px; line-height: 1.2; }
+.rm-stats span { font-size: 12.5px; color: var(--u-muted); }
+
+/* Coding needs room for the editor, so the page scrolls. */
+.ui.rm.code { height: auto; min-height: 100vh; overflow: visible; }
+.rm.code .rm-tiles { height: 150px; }
+.rm.code .rm-answer { flex: none; }
+.rm.code .rm-self-initial { display: none; }
+
+@media (max-width: 960px) {
+  .ui.rm { height: auto; min-height: 100vh; overflow: visible; }
+  .rm-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 10px; }
+  .rm-tiles { height: 220px; }
+  .rm-answer { flex: none; }
+  .rm .rm-side { overflow: visible; }
+  .rm-caption-text { max-height: none; }
+  .rm-title { display: none; }
+}
+@media (max-width: 560px) {
+  .rm-tiles { height: 150px; }
+  .rm-self-initial { display: none; }
+  .rm-name { left: 6px; bottom: 6px; max-width: 92%; padding: 5px 9px; font-size: 12px; }
+  .rm-answer-row { flex-wrap: wrap; }
+  .rm-answer-row textarea.ui-input { font-size: 16px; }
+  .rm-answer-row .rm-submit { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rm-stage.speaking, .rm-wave u, .ui .rm-mic.on { animation: none; }
+}

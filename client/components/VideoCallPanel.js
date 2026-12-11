@@ -1,21 +1,18 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { motion } from "framer-motion";
+import Image from "next/image";
 import { Video, VideoOff, Mic, MicOff } from "lucide-react";
-import InterviewerAvatar from "@/components/InterviewerAvatar";
 import { loadCoach, sampleCoach } from "@/lib/cameraCoach";
 
+const PHOTO = "/landing/jojo.png";
+
 /**
- * Meet-style video-call panel for the interview room (Part 1).
- *  - AI interviewer tile: avatar + speaking animation (no real face — an AI avatar).
- *  - Self tile: the user's own webcam feed (camera off by default; one click to enable).
- * Camera stream is fully torn down when the panel unmounts (i.e. when the
- * interview stage ends) or when the user turns the camera off.
- *
- * Part 2 (future): replace the AI tile with a full 3D talking avatar (lip-synced,
- * dressed in the user's college uniform). See memory part2-3d-avatar.
+ * Video-call tiles for the interview room: the interviewer's photo beside the
+ * candidate's own camera. The photo is a still image (it glows
+ * while she speaks), so nothing can lag behind the voice.
+ * The camera stream is torn down when the panel unmounts or is turned off.
  */
-export default function VideoCallPanel({ persona, interviewer, isSpeaking, isListening, label = "You" }) {
+export default function VideoCallPanel({ interviewer, isSpeaking, isListening, thinking, label = "You" }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [cameraOn, setCameraOn] = useState(false);
@@ -46,21 +43,17 @@ export default function VideoCallPanel({ persona, interviewer, isSpeaking, isLis
       }
       setCameraOn(true);
     } catch {
-      setError("Allow camera access in the browser popup, then try again.");
+      setError("Allow camera access, then try again.");
       setCameraOn(false);
     } finally {
       setStarting(false);
     }
   }, []);
 
-  const toggleCamera = useCallback(() => {
-    if (cameraOn) {
-      stopCamera();
-      setCameraOn(false);
-    } else {
-      startCamera();
-    }
-  }, [cameraOn, startCamera, stopCamera]);
+  const turnOff = () => {
+    stopCamera();
+    setCameraOn(false);
+  };
 
   // Tear the camera down on unmount (interview ended / page left).
   useEffect(() => () => stopCamera(), [stopCamera]);
@@ -86,109 +79,49 @@ export default function VideoCallPanel({ persona, interviewer, isSpeaking, isLis
     return () => { stop = true; window.clearInterval(timer); };
   }, [cameraOn]);
 
-  const badge = {
-    position: "absolute",
-    left: 10,
-    bottom: 10,
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    padding: "4px 10px",
-    borderRadius: 99,
-    fontSize: 12,
-    fontWeight: 600,
-    background: "rgba(10, 14, 28, 0.65)",
-    color: "#fff",
-    backdropFilter: "blur(4px)",
-  };
-  const status = isSpeaking ? "Speaking…" : isListening ? "Listening to you" : "Waiting for your answer";
+  const status = isSpeaking ? "Speaking…" : thinking ? "Thinking…" : isListening ? "Listening to you" : "Waiting for your answer";
 
   return (
-    <div className="ui-tiles">
-      {/* AI interviewer tile */}
-      <div className={isSpeaking ? "ui-call live" : "ui-call"}>
-        <InterviewerAvatar persona={persona} isSpeaking={isSpeaking} isListening={false} size={104} initials={interviewer?.[0]} />
-        <b className="ui-call-name">{interviewer || "AI Interviewer"}</b>
-        <span className="ui-call-status" aria-live="polite">{status}</span>
-        <span style={{ ...badge, left: "auto", right: 10, top: 10, bottom: "auto" }}>AI</span>
+    <div className="rm-tiles">
+    <div className={isSpeaking ? "rm-stage speaking" : "rm-stage"}>
+      {/* A blurred copy fills the sides, so her face is never cropped. */}
+      <Image src={PHOTO} alt="" fill sizes="400px" className="rm-backdrop" aria-hidden="true" />
+      <Image src={PHOTO} alt={`${interviewer}, an AI interviewer`} fill preload sizes="(max-width: 960px) 100vw, 900px" className="rm-photo" />
+
+      <div className="rm-name">
+        <b>{interviewer} · AI</b>
+        <span aria-live="polite">
+          {isSpeaking && <i className="rm-wave" aria-hidden="true"><u /><u /><u /><u /></i>}
+          {status}
+        </span>
       </div>
+    </div>
 
-      {/* Self tile */}
-      <div className={isListening ? "ui-call live you" : "ui-call you"}>
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            transform: "scaleX(-1)", // mirror, like Google Meet
-            display: cameraOn ? "block" : "none",
-          }}
-        />
-
+      <div className={isListening ? "rm-self listening" : "rm-self"}>
+        <video ref={videoRef} autoPlay playsInline muted style={{ display: cameraOn ? "block" : "none" }} />
         {!cameraOn && (
-          <>
-            <div className="ui-call-initial" aria-hidden="true">{(label || "You").trim().charAt(0).toUpperCase()}</div>
-            <b className="ui-call-name">{label}</b>
-            <button type="button" className="ui-call-btn" onClick={toggleCamera} disabled={starting}>
-              <Video size={14} /> {starting ? "Starting…" : "Turn on camera"}
+          <div className="rm-self-off">
+            <div className="rm-self-initial" aria-hidden="true">{(label || "You").trim().charAt(0).toUpperCase()}</div>
+            <button type="button" onClick={startCamera} disabled={starting}>
+              <Video size={13} /> {starting ? "Starting…" : "Turn on camera"}
             </button>
-            {error && <p style={{ fontSize: 12, color: "#fca5a5", margin: 0, maxWidth: 240, textAlign: "center" }}>{error}</p>}
-            {isListening && <span style={badge}><Mic size={12} /> Mic on</span>}
-          </>
+            {error && <small>{error}</small>}
+          </div>
         )}
-
         {cameraOn && (
-          <>
-            <div style={badge}>{label}</div>
-            <button
-              type="button"
-              onClick={toggleCamera}
-              title="Turn off camera"
-              aria-label="Turn off camera"
-              style={{
-                position: "absolute", top: 8, right: 8,
-                width: 30, height: 30, borderRadius: "50%",
-                border: "none", cursor: "pointer",
-                background: "rgba(14, 26, 58, 0.62)", color: "#fff",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                backdropFilter: "blur(4px)",
-              }}
-            >
-              <VideoOff size={15} />
-            </button>
-            {/* Mic status mirrors the interview's listening state */}
-            <div
-              style={{
-                position: "absolute", left: "auto", right: 8, bottom: 8,
-                width: 30, height: 30, borderRadius: "50%",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                background: isListening ? "rgba(74, 222, 128, 0.85)" : "rgba(229, 72, 77, 0.85)",
-                color: "#fff",
-              }}
-            >
-              {isListening ? <Mic size={14} /> : <MicOff size={14} />}
-            </div>
-            {coach?.ready && (
-              <div style={{ position: "absolute", left: 8, top: 8, display: "flex", flexDirection: "column", gap: 4, maxWidth: "70%" }}>
-                <span style={{ ...badge, position: "static", background: coach.eyeOk ? "rgba(11,107,96,0.88)" : "rgba(154,69,7,0.9)" }}>Eyes · {coach.eye}</span>
-                <span style={{ ...badge, position: "static", background: coach.postureOk ? "rgba(11,107,96,0.88)" : "rgba(154,69,7,0.9)" }}>Posture · {coach.posture}</span>
-              </div>
-            )}
-            {isListening && (
-              <motion.div
-                animate={{ opacity: [0.9, 0.3, 0.9] }}
-                transition={{ duration: 1.2, repeat: Infinity }}
-                style={{ position: "absolute", inset: 0, border: "2px solid #4ade80", borderRadius: 12, pointerEvents: "none" }}
-              />
-            )}
-          </>
+          <button type="button" className="rm-cam-off" onClick={turnOff} aria-label="Turn off camera" title="Turn off camera">
+            <VideoOff size={14} />
+          </button>
         )}
+        {cameraOn && coach?.ready && (
+          <div className="rm-coach">
+            <span className={coach.eyeOk ? "ok" : ""}>Eyes · {coach.eye}</span>
+            <span className={coach.postureOk ? "ok" : ""}>Posture · {coach.posture}</span>
+          </div>
+        )}
+        <span className="rm-self-name">
+          {isListening ? <Mic size={11} /> : <MicOff size={11} />} {label}
+        </span>
       </div>
     </div>
   );

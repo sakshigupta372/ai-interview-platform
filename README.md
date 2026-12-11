@@ -28,7 +28,9 @@ It runs on open models through [Groq](https://groq.com). Sign in and start: ther
 - Questions are spoken aloud. In **Microsoft Edge** Jojo uses the natural voices (Neerja for English, Swara for Hindi); other browsers use a fallback voice
 - Answer by microphone or by typing
 - Languages: **English, Hindi, Hinglish**
-- Live **Detail** and **Confidence** meters while you answer
+- The mic turns on by itself when Jojo finishes asking (you can switch this off)
+- **Repeat**, **Make it simpler** and **Give me a hint** buttons when you're stuck
+- Filler word count and speaking speed while you answer
 - Optional webcam with eye-contact and posture hints
 
 ### 🎯 Targeted practice

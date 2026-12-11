@@ -24,14 +24,18 @@ export default function SpeakingStats({ answer, isRecording }) {
   }, [isRecording]);
 
   const fillers = (answer.match(FILLERS) || []).length;
-  const paceNote = !pace ? "" : pace < 100 ? "a bit slow" : pace > 170 ? "slow down" : "good pace";
+  const paceNote = !pace ? "Words per minute" : pace < 100 ? "A bit slow" : pace > 170 ? "Slow down" : "Good pace";
 
   return (
-    <section className="ui-card ui-stack">
-      <h2>Speaking</h2>
-      <div className="ui-between ui-small"><span>Words</span><b>{countWords(answer)}</b></div>
-      <div className="ui-between ui-small"><span>Filler words</span><b>{fillers}</b></div>
-      <div className="ui-between ui-small"><span>Speed</span><b>{pace ? `${pace}/min · ${paceNote}` : "Use the mic"}</b></div>
-    </section>
+    <div className="rm-stats">
+      <div>
+        <b>{fillers}</b>
+        <span>Filler words</span>
+      </div>
+      <div>
+        <b>{pace || "–"}</b>
+        <span>{paceNote}</span>
+      </div>
+    </div>
   );
 }

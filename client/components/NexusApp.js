@@ -238,8 +238,9 @@ export default function Home() {
 
   const [isRecording, setIsRecording] = useState(false);
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
-  const [liveClarity, setLiveClarity] = useState(0);
-  const [liveConfidence, setLiveConfidence] = useState(0);
+  const [handsFree, setHandsFree] = useState(true);
+  const [micCue, setMicCue] = useState(0); // bumps when the interviewer finishes talking
+  const [helping, setHelping] = useState("");
   const [timeLeft, setTimeLeft] = useState(120);
 
   const recognitionRef = useRef(null);
@@ -260,6 +261,13 @@ export default function Home() {
   const [nudge, setNudge] = useState({ turn: 0, text: "" });
   const nudgeCountRef = useRef({ turn: 0, count: 0 });
   const encourageRef = useRef(null);
+  const startListeningRef = useRef(null);
+  const userStoppedRef = useRef(false); // they turned the mic off for this question
+  const turnRef = useRef(0);
+
+  useEffect(() => {
+    try { setHandsFree(localStorage.getItem("nexus_hands_free") !== "off"); } catch {}
+  }, []);
 
   // Voice setup — browser SR as fallback
   useEffect(() => {
@@ -354,8 +362,24 @@ export default function Home() {
   };
 
   const toggleRecording = () => {
+    userStoppedRef.current = isRecording;
     if (isRecording) stopListening();
     else startListening();
+  };
+
+  // Typing takes over from the mic, so speech doesn't overwrite what they type.
+  const typeAnswer = (text) => {
+    if (isRecording) {
+      userStoppedRef.current = true;
+      stopListening();
+    }
+    setAnswer(text);
+  };
+
+  const changeHandsFree = (on) => {
+    setHandsFree(on);
+    userStoppedRef.current = false;
+    try { localStorage.setItem("nexus_hands_free", on ? "on" : "off"); } catch {}
   };
 
   const speechHooks = {
@@ -372,23 +396,15 @@ export default function Home() {
 
   /** Shows the question at the moment the interviewer starts saying it. */
   const askAloud = (text) => {
+    userStoppedRef.current = false;
     setVoicePending(true);
     const giveUp = setTimeout(() => setVoicePending(false), 5000);
     const reveal = () => { clearTimeout(giveUp); setVoicePending(false); };
     ttsSpeak(text, persona, elevenLabsKey, {
       onStart: () => { reveal(); setIsAiSpeaking(true); },
-      onEnd: () => { reveal(); setIsAiSpeaking(false); },
+      onEnd: () => { reveal(); setIsAiSpeaking(false); setMicCue((n) => n + 1); },
     }, language).catch(() => { reveal(); setIsAiSpeaking(false); });
   };
-
-  // Live meters
-  useEffect(() => {
-    if (!answer.trim()) { setLiveClarity(0); setLiveConfidence(0); return; }
-    const words = answer.trim().split(/\s+/).length;
-    setLiveClarity(Math.min(100, words * 2.5));
-    const h = (answer.match(/\b(hmm|uh|um|maybe|probably|guess)\b/gi) || []).length;
-    setLiveConfidence(Math.max(0, Math.min(100, words * 2 - h * 15)));
-  }, [answer]);
 
   // Timer with audio cues
   useEffect(() => {
@@ -413,11 +429,8 @@ export default function Home() {
 
   const apiBase = getApiBase();
   const isCodingRound = interviewType === "Coding Round";
-  // Say something calming, pausing the mic so it doesn't type the interviewer's words.
-  const encourage = (turn, step) => {
-    const text = encouragement(language, step);
-    nudgeCountRef.current = { turn, count: step + 1 };
-    setNudge({ turn, text });
+  // Say something, pausing the mic so it doesn't type the interviewer's words.
+  const sayWithMicPaused = (text) => {
     const micWasOn = wantMicRef.current;
     if (micWasOn) {
       wantMicRef.current = false;
@@ -425,7 +438,7 @@ export default function Home() {
     }
     const done = () => {
       setIsAiSpeaking(false);
-      if (!micWasOn) return;
+      if (!micWasOn) { setMicCue((n) => n + 1); return; }
       heardBeforeRef.current = heardRef.current;
       wantMicRef.current = true;
       setIsRecording(true);
@@ -434,7 +447,48 @@ export default function Home() {
     };
     ttsSpeak(text, persona, elevenLabsKey, { onStart: () => setIsAiSpeaking(true), onEnd: done }, language).catch(done);
   };
+  const encourage = (turn, step) => {
+    const text = encouragement(language, step);
+    nudgeCountRef.current = { turn, count: step + 1 };
+    setNudge({ turn, text });
+    sayWithMicPaused(text);
+  };
   useEffect(() => { encourageRef.current = encourage; });
+
+  // Hands-free: open the mic once the interviewer has finished talking.
+  useEffect(() => {
+    startListeningRef.current = startListening;
+    turnRef.current = chatHistory.length;
+  });
+  useEffect(() => {
+    if (!micCue || !handsFree || userStoppedRef.current) return;
+    if (stage !== "interview" || isCodingRound || busyRef.current) return;
+    startListeningRef.current?.();
+  }, [micCue]);
+
+  // "Make it simpler" and "Give me a hint"
+  const askForHelp = async (kind) => {
+    if (helping || busyRef.current) return;
+    const turn = chatHistory.length;
+    const question = [...chatHistory].reverse().find((m) => m.role === "ai")?.text;
+    unlockSpeech();
+    setHelping(kind);
+    try {
+      const token = await getToken();
+      const res = await axios.post(
+        `${apiBase}/interview/help`,
+        { sessionId, kind, question, language, isCodingRound },
+        { timeout: 60000, headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (turnRef.current !== turn || busyRef.current) return; // they already moved on
+      setNudge({ turn, text: res.data.text });
+      if (!isCodingRound) sayWithMicPaused(res.data.text);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || "Could not get help just now. Try again.");
+    } finally {
+      setHelping("");
+    }
+  };
 
   // If the candidate stays quiet with little or no answer, help them (twice per question at most).
   useEffect(() => {
@@ -997,9 +1051,14 @@ export default function Home() {
         chatHistory={chatHistory}
         streamingText={streamingText}
         voicePending={voicePending}
+        helping={helping}
+        onHelp={askForHelp}
+        onRepeat={(text) => { unlockSpeech(); primeInterviewerVoice(); sayWithMicPaused(text); }}
+        handsFree={handsFree}
+        onHandsFree={changeHandsFree}
+        onType={typeAnswer}
         encouragement={nudge.turn === chatHistory.length ? nudge.text : ""}
         isTyping={isTyping}
-        chatEndRef={chatEndRef}
         currentDifficulty={currentDifficulty}
         timerMode={timerMode}
         timeLeft={timeLeft}
@@ -1012,14 +1071,9 @@ export default function Home() {
         isRecording={isRecording}
         isAiSpeaking={isAiSpeaking}
         onToggleRecording={toggleRecording}
-        onPlay={(text) => { unlockSpeech(); primeInterviewerVoice(); speak(text); }}
         candidateName={getCandidateName()}
         voiceSpeed={voiceSpeed}
         onVoiceSpeed={(rate) => { setVoiceSpeed(rate); setVoiceSpeedState(rate); }}
-        liveClarity={liveClarity}
-        liveConfidence={liveConfidence}
-        strengths={strengths}
-        weaknesses={weaknesses}
         onExit={() => { cancelSpeech(); stopListening(); clearSetupDraft(); setStage("landing"); }}
       />
     );

@@ -5,6 +5,7 @@ const { streamQuestionChunks, platformKeyAvailable, mapAIError } = require("../a
 const { evaluateAnswer } = require("../ai/evaluate");
 const { generateFollowUp, streamFollowUpChunks } = require("../ai/followUp");
 const { synthesizeSpeech } = require("../ai/tts");
+const { helpWithQuestion, HELP_KINDS } = require("../ai/help");
 const sessionService = require("../services/session");
 const userService = require("../services/user");
 const { requireAuth, loadOwnedSession } = require("../middleware/auth");
@@ -14,6 +15,12 @@ const { rateLimit } = require("../middleware/rateLimit");
 const startLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 12,
+  key: (req) => req.auth?.userId || req.ip,
+});
+
+const helpLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
   key: (req) => req.auth?.userId || req.ip,
 });
 
@@ -253,6 +260,28 @@ router.post("/answer", requireAuth, async (req, res) => {
     });
   } catch (error) {
     console.error("Error processing answer:", error);
+    const mapped = mapAIError(error);
+    res.status(mapped.status).json({ error: mapped.error });
+  }
+});
+
+// HELP — rephrases the current question more simply, or gives a small hint
+router.post("/help", requireAuth, helpLimiter, async (req, res) => {
+  try {
+    const { sessionId, kind, question, language, isCodingRound } = req.body || {};
+    if (!sessionId || !HELP_KINDS.includes(kind)) return res.status(400).json({ error: "sessionId and a valid kind are required" });
+
+    const session = await loadOwnedSession(sessionService, req, res, sessionId);
+    if (!session) return;
+    if (session.status === "completed") return res.status(400).json({ error: "Session already completed." });
+    const apiKey = sessionApiKey(session);
+    if (apiKey === undefined) return res.status(400).json({ error: KEY_REQUIRED });
+
+    const asked = sessionService.answeredQuestion(session, question);
+    const text = await helpWithQuestion(kind, session.role, asked, language || "English", !!isCodingRound, apiKey);
+    res.json({ text });
+  } catch (error) {
+    console.error("help error:", error);
     const mapped = mapAIError(error);
     res.status(mapped.status).json({ error: mapped.error });
   }
