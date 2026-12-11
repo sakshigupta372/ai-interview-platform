@@ -31,7 +31,7 @@ It runs on open models through [Groq](https://groq.com). Sign in and start: ther
 - The mic turns on by itself when Jojo finishes asking (you can switch this off)
 - **Repeat**, **Make it simpler** and **Give me a hint** buttons when you're stuck
 - Filler word count and speaking speed while you answer
-- Optional webcam with eye-contact and posture hints
+- Webcam starts with the interview (you can turn it off): live eye contact and posture warnings, and a result in the report. Video stays in your browser
 
 ### 🎯 Targeted practice
 - Interview types: **Technical, HR & Culture, System Design, Coding Round**

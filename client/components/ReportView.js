@@ -7,6 +7,14 @@ import ScoreChart from "@/components/ScoreChart";
 
 const tone = (s) => (s >= 7 ? "green" : s >= 5 ? "amber" : "red");
 
+function cameraTip({ eyeContact, posture, someoneElse }) {
+  const tips = [];
+  if (eyeContact < 70) tips.push("Look into the camera while you speak, not at the screen.");
+  if (posture < 70) tips.push("Sit up straight and keep both shoulders in the picture.");
+  if (someoneElse) tips.push("Someone else showed up in the frame. Sit alone for a real interview.");
+  return tips.join(" ") || "You looked confident on camera. Keep it up.";
+}
+
 export default function ReportView({ summary, company, interviewType, role, onDownload, onNew }) {
   if (!summary) {
     return (
@@ -55,6 +63,24 @@ export default function ReportView({ summary, company, interviewType, role, onDo
       </div>
 
       <ScoreChart scores={scores} />
+
+      {summary.camera && (
+        <section className="ui-card ui-stack">
+          <h2>On camera</h2>
+          <div className="ui-grid" style={{ "--min": "170px" }}>
+            {[
+              ["Eye contact", summary.camera.eyeContact],
+              ["Good posture", summary.camera.posture],
+            ].map(([label, value]) => (
+              <div key={label} className="ui-stat">
+                <span className="ui-muted ui-small">{label}</span>
+                <b>{value}%</b>
+              </div>
+            ))}
+          </div>
+          <p className="ui-muted">{cameraTip(summary.camera)}</p>
+        </section>
+      )}
 
       <div className="ui-grid" style={{ "--min": "280px" }}>
         <section className="ui-card ui-stack" style={{ gap: 6 }}>

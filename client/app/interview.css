@@ -31,9 +31,8 @@
 .ui .rm-self-off button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .1); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
 .ui .rm-cam-off { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(14, 26, 58, .65); color: #fff; cursor: pointer; }
 .rm-self-name { position: absolute; left: 6px; bottom: 5px; display: flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 99px; background: rgba(10, 14, 28, .65); font-size: 11px; font-weight: 600; }
-.rm-coach { position: absolute; left: 6px; top: 6px; display: flex; flex-direction: column; gap: 3px; max-width: 75%; }
-.rm-coach span { padding: 1px 7px; border-radius: 99px; background: rgba(154, 69, 7, .92); font-size: 10.5px; font-weight: 600; }
-.rm-coach span.ok { background: rgba(11, 107, 96, .92); }
+.rm-coach { position: absolute; left: 6px; top: 6px; max-width: calc(100% - 52px); padding: 4px 10px; border-radius: 99px; background: rgba(154, 69, 7, .94); font-size: 12px; font-weight: 700; }
+.rm-coach.ok { background: rgba(11, 107, 96, .92); }
 
 /* Question caption */
 .rm-caption { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 14px; background: var(--u-paper); border: 1px solid var(--u-line); }

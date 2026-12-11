@@ -75,7 +75,7 @@ export default function InterviewRoom({
   isCodingRound, codeLanguage, setCodeLanguage,
   isRecording, isAiSpeaking, onToggleRecording, onRepeat, onHelp, helping,
   handsFree, onHandsFree,
-  candidateName, voiceSpeed, onVoiceSpeed,
+  candidateName, voiceSpeed, onVoiceSpeed, onCameraSample,
   onExit,
 }) {
   const number = questionNumberFromChat(chatHistory);
@@ -122,7 +122,7 @@ export default function InterviewRoom({
 
       <main className="rm-body">
         <div className="rm-call">
-          <VideoCallPanel interviewer={`${INTERVIEWER_NAME}, ${interviewerJobTitle(interviewType)}`} isSpeaking={isAiSpeaking} isListening={isRecording} thinking={preparing} label={candidateName || "You"} />
+          <VideoCallPanel interviewer={`${INTERVIEWER_NAME}, ${interviewerJobTitle(interviewType)}`} isSpeaking={isAiSpeaking} isListening={isRecording} thinking={preparing} label={candidateName || "You"} onCameraSample={onCameraSample} />
 
           <section className="rm-caption" aria-live="polite">
             <div className="rm-caption-text">

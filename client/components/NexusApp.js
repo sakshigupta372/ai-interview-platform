@@ -13,6 +13,7 @@ import { DeepgramSTT, loadDeepgramKey, saveDeepgramKey } from "@/lib/deepgramSTT
 import LandingPage from "@/components/LandingPage";
 import SetupEngine from "@/components/SetupEngine";
 import InterviewRoom from "@/components/InterviewRoom";
+import { addCameraSample, cameraResult } from "@/lib/cameraCoach";
 import ReportView from "@/components/ReportView";
 import { getCompany } from "@/lib/companies";
 import { useAuth, useUser } from "@clerk/nextjs";
@@ -264,6 +265,7 @@ export default function Home() {
   const startListeningRef = useRef(null);
   const userStoppedRef = useRef(false); // they turned the mic off for this question
   const turnRef = useRef(0);
+  const cameraStatsRef = useRef({ sessionId: null, stats: null });
 
   useEffect(() => {
     try { setHandsFree(localStorage.getItem("nexus_hands_free") !== "off"); } catch {}
@@ -465,6 +467,13 @@ export default function Home() {
     if (stage !== "interview" || isCodingRound || busyRef.current) return;
     startListeningRef.current?.();
   }, [micCue]);
+
+  // Tally what the camera saw during this interview, for the report.
+  const recordCameraSample = (sample) => {
+    const saved = cameraStatsRef.current;
+    const stats = saved.sessionId === sessionId && saved.stats ? saved.stats : { total: 0, eye: 0, posture: 0, others: 0 };
+    cameraStatsRef.current = { sessionId, stats: addCameraSample(stats, sample) };
+  };
 
   // "Make it simpler" and "Give me a hint"
   const askForHelp = async (kind) => {
@@ -910,7 +919,9 @@ export default function Home() {
         if (data?.isComplete || data?.sessionSummary) {
           clearActiveInterview();
           setResumeOffer(null);
-          setFinalSummary(data.sessionSummary || data);
+          const seen = cameraStatsRef.current;
+          const camera = seen.sessionId === sessionId ? cameraResult(seen.stats) : null;
+          setFinalSummary({ ...(data.sessionSummary || data), camera });
           setStage("debrief");
           if (!isCodingRound) speak(closingLine(language, getCandidateName()));
         } else {
@@ -1072,6 +1083,7 @@ export default function Home() {
         isAiSpeaking={isAiSpeaking}
         onToggleRecording={toggleRecording}
         candidateName={getCandidateName()}
+        onCameraSample={recordCameraSample}
         voiceSpeed={voiceSpeed}
         onVoiceSpeed={(rate) => { setVoiceSpeed(rate); setVoiceSpeedState(rate); }}
         onExit={() => { cancelSpeech(); stopListening(); clearSetupDraft(); setStage("landing"); }}
